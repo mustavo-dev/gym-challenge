@@ -55,6 +55,20 @@ def evaluate_lifecycle(
 
             missed_streak = 0
 
+        elif active and d <= evaluation_end:
+            missed_streak += 1
+            if missed_streak >= 4:
+                effective_day = d + timedelta(days=1)
+                if effective_day <= cycle_end:
+                    transitions.append(
+                        LifecycleTransition(
+                            participant_id=membership.participant_id,
+                            event_type="auto_inactive",
+                            effective_score_day=effective_day,
+                        )
+                    )
+                    active = False
+
         d += timedelta(days=1)
 
     return transitions
