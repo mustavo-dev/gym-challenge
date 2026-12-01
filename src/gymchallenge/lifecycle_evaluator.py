@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from datetime import date, time, timedelta
+from .scoring_time import first_eligible_score_day
 
 @dataclass(frozen=True)
 class LifecycleTransition:
@@ -37,7 +38,9 @@ def evaluate_lifecycle(
 
     last_day_to_visit = min(cycle_end, last_started_day)
 
-    d = cycle_start
+    joined_sd = first_eligible_score_day(membership.joined_at, tz)
+
+    d = max(joined_sd, cycle_start)
 
     while d <= last_day_to_visit:
         day_score = per_day.get(d)

@@ -2,7 +2,11 @@ import unittest
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from src.gymchallenge.scoring_time import is_within_checkin_window, score_day_for_timestamp
+from src.gymchallenge.scoring_time import (
+    is_within_checkin_window,
+    score_day_for_timestamp,
+    first_eligible_score_day,
+)
 
 
 BERLIN = ZoneInfo("Europe/Berlin")
@@ -41,6 +45,75 @@ class TestScoringTime(unittest.TestCase):
         self.assertTrue(is_within_checkin_window(dt, BERLIN))
         self.assertEqual(score_day_for_timestamp(dt, BERLIN).isoformat(), "2026-03-02")
 
+    def test_first_eligible_score_day_boundaries(self):
+        # Midnight maps to the previous score day
+        dt = datetime.fromisoformat("2026-03-05T00:00:00+01:00")
+        self.assertEqual(
+            first_eligible_score_day(dt, BERLIN).isoformat(),
+            "2026-03-04",
+        )
+
+        # 09:00 maps to the previous score day
+        dt = datetime.fromisoformat("2026-03-05T09:00:00+01:00")
+        self.assertEqual(
+            first_eligible_score_day(dt, BERLIN).isoformat(),
+            "2026-03-04",
+        )
+
+        # 11:59 maps to the previous score day
+        dt = datetime.fromisoformat("2026-03-05T11:59:00+01:00")
+        self.assertEqual(
+            first_eligible_score_day(dt, BERLIN).isoformat(),
+            "2026-03-04",
+        )
+
+        # 12:00 maps to the next score day
+        dt = datetime.fromisoformat("2026-03-05T12:00:00+01:00")
+        self.assertEqual(
+            first_eligible_score_day(dt, BERLIN).isoformat(),
+            "2026-03-05",
+        )
+
+        # 15:00 maps to the next score day
+        dt = datetime.fromisoformat("2026-03-05T15:00:00+01:00")
+        self.assertEqual(
+            first_eligible_score_day(dt, BERLIN).isoformat(),
+            "2026-03-05",
+        )
+
+        # 19:59 maps to the next score day
+        dt = datetime.fromisoformat("2026-03-05T19:59:00+01:00")
+        self.assertEqual(
+            first_eligible_score_day(dt, BERLIN).isoformat(),
+            "2026-03-05",
+        )
+
+        # 20:00 maps to the current score day
+        dt = datetime.fromisoformat("2026-03-05T20:00:00+01:00")
+        self.assertEqual(
+            first_eligible_score_day(dt, BERLIN).isoformat(),
+            "2026-03-05",
+        )
+
+        # 21:00 maps to the current score day
+        dt = datetime.fromisoformat("2026-03-05T21:00:00+01:00")
+        self.assertEqual(
+            first_eligible_score_day(dt, BERLIN).isoformat(),
+            "2026-03-05",
+        )
+
+    def test_first_eligible_score_day_timezone_conversion(self):
+        # 11:30 UTC is 12:30 Berlin, after the previous window closes.
+        dt = datetime.fromisoformat("2026-03-05T11:30:00+00:00")
+        self.assertEqual(
+            first_eligible_score_day(dt, BERLIN).isoformat(),
+            "2026-03-05",
+        )
+
+    def test_first_eligible_score_day_requires_timezone_aware(self):
+        dt = datetime(2026, 3, 2, 20, 0, 0)  # naive
+        with self.assertRaises(ValueError):
+            first_eligible_score_day(dt, BERLIN)
 
 if __name__ == "__main__":
     unittest.main()

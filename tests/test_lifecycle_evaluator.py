@@ -411,5 +411,99 @@ class TestLifecycleEvaluator(unittest.TestCase):
 
         self.assertEqual(actual_transitions, expected_transitions)
 
+    def test_missed_streak_starts_on_first_eligible_score_day(self):
+        membership = Membership(
+            cycle_id="c1",
+            participant_id="p1",
+            active_in_cycle=True,
+            joined_at=datetime.fromisoformat("2026-03-05T15:00:00+01:00"),
+            left_at=None,
+            inactive_reason=None,
+            inactive_effective_score_day=None,
+        )
+
+        daily = {"p1": {}}
+
+        for day in range(1, 11):
+            daily["p1"][date(2026, 3, day)] = DailyScore(
+                points=-3,
+                participated=False,
+            )
+
+        cycle_start = date(2026, 3, 1)
+        cycle_end = date(2026, 3, 10)
+        as_of = datetime(2026, 3, 9, 12, 0, tzinfo=BERLIN)
+
+        expected_transitions = [
+            ("p1", "auto_inactive", date(2026, 3, 9)),
+        ]
+
+        transitions = evaluate_lifecycle(
+            membership=membership,
+            daily=daily,
+            cycle_start=cycle_start,
+            cycle_end=cycle_end,
+            as_of=as_of,
+            tz=BERLIN,
+        )
+
+        actual_transitions = []
+
+        for transition in transitions:
+            actual_transitions.append((
+                transition.participant_id,
+                transition.event_type,
+                transition.effective_score_day,
+            ))
+
+        self.assertEqual(actual_transitions, expected_transitions)
+
+    def test_pre_cycle_enrollment_does_not_count_early_misses(self):
+        membership = Membership(
+            cycle_id="c1",
+            participant_id="p1",
+            active_in_cycle=True,
+            joined_at=datetime.fromisoformat("2026-02-27T20:00:00+01:00"),
+            left_at=None,
+            inactive_reason=None,
+            inactive_effective_score_day=None,
+        )
+
+        daily = {"p1": {}}
+
+        for day in range(1, 8):
+            daily["p1"][date(2026, 3, day)] = DailyScore(
+                points=-3,
+                participated=False,
+            )
+
+        cycle_start = date(2026, 3, 1)
+        cycle_end = date(2026, 3, 7)
+        as_of = datetime(2026, 3, 5, 12, 0, tzinfo=BERLIN)
+
+        expected_transitions = [
+            ("p1", "auto_inactive", date(2026, 3, 5)),
+        ]
+
+        transitions = evaluate_lifecycle(
+            membership=membership,
+            daily=daily,
+            cycle_start=cycle_start,
+            cycle_end=cycle_end,
+            as_of=as_of,
+            tz=BERLIN,
+        )
+
+        actual_transitions = []
+
+        for transition in transitions:
+            actual_transitions.append((
+                transition.participant_id,
+                transition.event_type,
+                transition.effective_score_day,
+            ))
+
+        self.assertEqual(actual_transitions, expected_transitions)
+
 if __name__ == "__main__":
     unittest.main()
