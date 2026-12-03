@@ -1,14 +1,13 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
-from typing import Iterable
 
 from zoneinfo import ZoneInfo
 
 from .models import Membership, MembershipEvent
 from .scoring_time import(
-    score_day_for_timestamp,
     first_eligible_score_day,
+    last_eligible_score_day,
 )
 
 
@@ -34,8 +33,8 @@ def build_active_day_map(
     Return a mapping of score_day -> whether the member is active on that day.
 
     Rules:
-    - Member becomes eligible starting on joined_at score-day.
-    - Member stops being eligible on/after left_at score-day.
+    - Member becomes eligible starting on their first eligible score day.
+    - Member stops being eligible after their last eligible score day.
     - Inactive events make them inactive on/after effective_score_day.
     - Reactivate events make them active on/after effective_score_day.
     """
@@ -43,9 +42,7 @@ def build_active_day_map(
 
     left_sd = None
     if membership.left_at is not None:
-        left_sd = score_day_for_timestamp(membership.left_at, tz)
-        if left_sd is None:
-            left_sd = membership.left_at.astimezone(tz).date()
+        left_sd = last_eligible_score_day(membership.left_at, tz)
 
     synthetic_events = list(events)
 
@@ -86,7 +83,7 @@ def build_active_day_map(
             d += timedelta(days=1)
             continue
 
-        if left_sd is not None and d >= left_sd:
+        if left_sd is not None and d > left_sd:
             result[d] = False
             d += timedelta(days=1)
             continue

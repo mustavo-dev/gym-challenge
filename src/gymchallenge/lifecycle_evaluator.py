@@ -1,6 +1,9 @@
 from dataclasses import dataclass
 from datetime import date, time, timedelta
-from .scoring_time import first_eligible_score_day
+from .scoring_time import(
+    first_eligible_score_day,
+    last_eligible_score_day,
+)
 
 @dataclass(frozen=True)
 class LifecycleTransition:
@@ -33,14 +36,22 @@ def evaluate_lifecycle(
     else:
         last_completed_day = local_as_of.date() - timedelta(days=1)
 
-    evaluation_end = min(cycle_end, last_completed_day)
+    membership_end = cycle_end
+
+    if membership.left_at is not None:
+        membership_end = min(
+            cycle_end,
+            last_eligible_score_day(membership.left_at, tz),
+        )
+
+    evaluation_end = min(membership_end, last_completed_day)
 
     if local_as_of.time() >= time(20, 0):
         last_started_day = local_as_of.date()
     else:
         last_started_day = local_as_of.date() - timedelta(days=1)
 
-    last_day_to_visit = min(cycle_end, last_started_day)
+    last_day_to_visit = min(membership_end, last_started_day)
 
     joined_sd = first_eligible_score_day(membership.joined_at, tz)
 
@@ -66,7 +77,7 @@ def evaluate_lifecycle(
             missed_streak += 1
             if missed_streak >= 4:
                 effective_day = d + timedelta(days=1)
-                if effective_day <= cycle_end:
+                if effective_day <= membership_end:
                     transitions.append(
                         LifecycleTransition(
                             participant_id=membership.participant_id,

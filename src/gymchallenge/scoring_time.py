@@ -92,3 +92,32 @@ def first_eligible_score_day(joined_at: datetime, tz: ZoneInfo) -> date:
     local = _to_tz(joined_at, tz)
 
     return local.date()
+
+def last_eligible_score_day(left_at: datetime, tz: ZoneInfo) -> date:
+    """
+    Return the last eligible score day for a participant.
+
+    Rules:
+    - If left_at falls within an open scoring window,
+      return that window's score day.
+    - If left_at falls outside an open scoring window,
+      return the previous scoring window's socre day.
+
+    Requirements:
+    - left_at must be timezone-aware.
+    - Eligibility is determined in the configured timezone.
+
+    Examples (Berlin):
+    - 2026-03-05 09:00 => 2026-03-04
+    - 2026-03-05 12:00 => 2026-03-04
+    - 2026-03-05 15:00 => 2026-03-04
+    - 2026-03-05 20:00 => 2026-03-05
+    """
+    score_day = score_day_for_timestamp(dt=left_at, tz=tz)
+
+    if score_day is not None:
+        return score_day
+
+    local = _to_tz(left_at, tz)
+
+    return (local.date() - timedelta(days=1))

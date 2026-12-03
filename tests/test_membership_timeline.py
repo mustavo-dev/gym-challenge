@@ -228,7 +228,7 @@ class TestMembershipTimeline(unittest.TestCase):
         self.assertEqual(active_map[date(2026, 3, 16)], True)
         self.assertEqual(active_map[date(2026, 3, 17)], True)
 
-    def test_left_at_ends_activity(self):
+    def test_departure_during_open_window_includes_final_score_day(self):
         membership = Membership(
             cycle_id="c1",
             participant_id="p1",
@@ -250,7 +250,7 @@ class TestMembershipTimeline(unittest.TestCase):
         )
 
         self.assertEqual(active_map[date(2026, 3, 4)], True)
-        self.assertEqual(active_map[date(2026, 3, 5)], False)
+        self.assertEqual(active_map[date(2026, 3, 5)], True)
         self.assertEqual(active_map[date(2026, 3, 6)], False)
 
     def test_inactive_membership_without_events_stops_at_inactive_effective_day(self):
