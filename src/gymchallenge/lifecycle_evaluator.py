@@ -17,6 +17,10 @@ def evaluate_lifecycle(
     tz,
 ):
     transitions = []
+
+    if as_of < membership.joined_at:
+        return transitions
+
     active = True
     missed_streak = 0
 

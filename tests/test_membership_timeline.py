@@ -284,6 +284,39 @@ class TestMembershipTimeline(unittest.TestCase):
             },
         )
 
+    def test_mid_cycle_enrollment_respects_first_eligible_score_day(self):
+        membership = Membership(
+            cycle_id="c1",
+            participant_id="p1",
+            active_in_cycle=True,
+            joined_at=datetime.fromisoformat("2026-03-05T15:00:00+01:00"),
+            left_at=None,
+            inactive_reason=None,
+            inactive_effective_score_day=None,
+        )
+
+        events = []
+
+        active_map = build_active_day_map(
+            membership=membership,
+            events=events,
+            from_day=date(2026, 3, 1),
+            to_day=date(2026, 3, 7),
+            tz=BERLIN,
+        )
+
+        self.assertEqual(
+            active_map,
+            {
+                date(2026, 3, 1): False,
+                date(2026, 3, 2): False,
+                date(2026, 3, 3): False,
+                date(2026, 3, 4): False,
+                date(2026, 3, 5): True,
+                date(2026, 3, 6): True,
+                date(2026, 3, 7): True,
+            }
+        )
 
 if __name__ == "__main__":
     unittest.main()

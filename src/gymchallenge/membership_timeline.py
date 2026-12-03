@@ -6,7 +6,10 @@ from typing import Iterable
 from zoneinfo import ZoneInfo
 
 from .models import Membership, MembershipEvent
-from .scoring_time import score_day_for_timestamp
+from .scoring_time import(
+    score_day_for_timestamp,
+    first_eligible_score_day,
+)
 
 
 INACTIVE_EVENT_TYPES = {"auto_inactive", "manual_inactive"}
@@ -36,9 +39,7 @@ def build_active_day_map(
     - Inactive events make them inactive on/after effective_score_day.
     - Reactivate events make them active on/after effective_score_day.
     """
-    joined_sd = score_day_for_timestamp(membership.joined_at, tz)
-    if joined_sd is None:
-        joined_sd = from_day
+    joined_sd = first_eligible_score_day(membership.joined_at, tz)
 
     left_sd = None
     if membership.left_at is not None:
