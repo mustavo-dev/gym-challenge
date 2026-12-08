@@ -7,6 +7,7 @@ from src.gymchallenge.data_paths import data_path
 from src.gymchallenge.display_names import build_display_name_map
 from src.gymchallenge.loaders import load_cycles, load_memberships
 from src.gymchallenge.storage_json import load_list
+from src.gymchallenge.membership_ops import is_membership_eligible_at
 from src.ui.config import get_ui_timezone
 
 def get_submit_page_context() -> dict:
@@ -23,7 +24,7 @@ def get_submit_page_context() -> dict:
     cycles = load_cycles(cycle_rows)
     memberships = load_memberships(membership_rows)
     display_name_map = build_display_name_map(participant_rows)
-    
+
     ui_tz = get_ui_timezone()
     now = datetime.now(ui_tz)
 
@@ -58,6 +59,9 @@ def get_submit_page_context() -> dict:
             continue
 
         if archived_map.get(participant_id, False):
+            continue
+
+        if not is_membership_eligible_at(membership=membership, timestamp=now):
             continue
 
         participant_choices.append(
