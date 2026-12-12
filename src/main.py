@@ -13,7 +13,7 @@ from src.gymchallenge.storage_json import load_list, save_list
 from src.gymchallenge.data_paths import data_path, exports_path
 from src.gymchallenge.participant_ops import generate_participant_id
 from src.gymchallenge.storage_ops import append_row
-from src.gymchallenge.membership_ops import has_membership
+from src.gymchallenge.membership_ops import has_membership, is_membership_eligible_at
 from src.gymchallenge.id_ops import new_submission_id, new_correction_id
 from src.gymchallenge.membership_store import find_membership_index
 from src.gymchallenge.membership_event_ops import append_membership_event
@@ -155,6 +155,24 @@ def cmd_submission_add(args: argparse.Namespace) -> int:
         submitted_at = datetime.fromisoformat(args.submitted_at)
     else:
         submitted_at = datetime.now(RUNTIME_TZ)
+
+    memberships = load_memberships(load_list(data_path("memberships.json")))
+
+    matching_membership = None
+
+    for membership in memberships:
+        if membership.cycle_id == cycle_id and membership.participant_id == participant_id:
+            matching_membership = membership
+            break
+
+    if matching_membership is None:
+        raise ValueError("Participant is not a member of the specified cycle.")
+
+    if not is_membership_eligible_at(
+        membership=matching_membership,
+        timestamp=submitted_at,
+    ):
+        raise ValueError("Participant is not eligible to submit at the specified timestamp.")
 
     row = {
         "submission_id": new_submission_id(),
