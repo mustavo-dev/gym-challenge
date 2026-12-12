@@ -9,6 +9,8 @@ from zoneinfo import ZoneInfo
 from src.gymchallenge.models import Membership
 from src.ui.app import create_app
 
+from tests.helpers import freeze_time
+
 BERLIN=ZoneInfo("Europe/Berlin")
 
 class UiAlphaRegressionTests(unittest.TestCase):
@@ -103,14 +105,6 @@ class UiAlphaRegressionTests(unittest.TestCase):
             {"participant_id": "p2", "first_name": "Departed", "last_name": "Participant", "archived": False},
         ]
 
-        class FixedDateTime(datetime):
-            @classmethod
-            def now(cls, tz=None):
-                if tz is not None:
-                    return fake_now.astimezone(tz)
-                else:
-                    return fake_now.replace(tzinfo=None)
-
         self.app.config["GYM_TIMEZONE"] = "Europe/Berlin"
 
         with patch(
@@ -132,13 +126,11 @@ class UiAlphaRegressionTests(unittest.TestCase):
         ) as mock_lifecycle, patch(
             "src.gymchallenge.storage_json.load_list",
             return_value=[],
-        ), patch(
+        ), freeze_time(
+            fake_now,
             "datetime.datetime",
-            FixedDateTime,
-        ), patch(
             "src.ui.services.submit_ui_service.datetime",
-        ) as mock_datetime:
-            mock_datetime.now.return_value = fake_now
+        ):
             response = self.client.post(
                 "/submit",
                 data={
@@ -336,14 +328,11 @@ class UiAlphaRegressionTests(unittest.TestCase):
 
         fake_now = datetime(2026, 3, 16, 21, 0, tzinfo=ZoneInfo("Europe/Berlin"))
 
-        class FixedDateTime:
-            @classmethod
-            def now(cls, tz=None):
-                return fake_now if tz is not None else fake_now.replace(tzinfo=None)
+        self.app.config["GYM_TIMEZONE"] = "Europe/Berlin"
 
-        with patch(
+        with freeze_time(
+            fake_now,
             "datetime.datetime",
-            FixedDateTime,
         ), patch(
             "src.gymchallenge.data_paths.data_path",
             return_value="/tmp/mock.json",
@@ -442,16 +431,11 @@ class UiAlphaRegressionTests(unittest.TestCase):
 
         fake_now = datetime(2026, 3, 16, 8, 5, tzinfo=ZoneInfo("Europe/Berlin"))
 
-        from datetime import datetime as RealDateTime
+        self.app.config["GYM_TIMEZONE"] = "Europe/Berlin"
 
-        class FixedDateTime(RealDateTime):
-            @classmethod
-            def now(cls, tz=None):
-                return fake_now if tz is not None else fake_now.replace(tzinfo=None)
-
-        with patch(
+        with freeze_time(
+            fake_now,
             "datetime.datetime",
-            FixedDateTime,
         ), patch(
             "src.ui.routes.participant_routes.get_submit_page_context",
             return_value=context,
@@ -538,7 +522,7 @@ class UiAlphaRegressionTests(unittest.TestCase):
 
     def test_submit_success_uses_configured_gym_timezone(self) -> None:
         """Submit success message should use the configured gym timezone."""
-        from datetime import date, datetime as RealDateTime
+        fake_now = datetime(2026, 3, 16, 8, 5, tzinfo=ZoneInfo("America/New_York"))
 
         self.app.config["GYM_TIMEZONE"] = "America/New_York"
 
@@ -551,16 +535,9 @@ class UiAlphaRegressionTests(unittest.TestCase):
             "submit_message": "",
         }
 
-        class FixedDateTime(RealDateTime):
-            @classmethod
-            def now(cls, tz=None):
-                if tz is None:
-                    return cls(2026, 3, 16, 8, 5)
-                return cls(2026, 3, 16, 8, 5, tzinfo=tz)
-
-        with patch(
+        with freeze_time(
+            fake_now,
             "datetime.datetime",
-            FixedDateTime,
         ), patch(
             "src.ui.routes.participant_routes.get_submit_page_context",
             return_value=context,
@@ -597,7 +574,7 @@ class UiAlphaRegressionTests(unittest.TestCase):
 
     def test_active_cycle_report_uses_configured_gym_timezone(self) -> None:
         """Active-cycle report cutoff should use configured gym timezone."""
-        from datetime import date, datetime as RealDateTime
+        fake_now = datetime(2026, 3, 16, 21, 00, tzinfo=ZoneInfo("America/New_York"))
 
         self.app.config["GYM_TIMEZONE"] = "America/New_York"
 
@@ -611,16 +588,9 @@ class UiAlphaRegressionTests(unittest.TestCase):
             participant_id="walker-luke-01",
         )
 
-        class FixedDateTime(RealDateTime):
-            @classmethod
-            def now(cls, tz=None):
-                if tz is None:
-                    return cls(2026, 3, 16, 21, 0)
-                return cls(2026, 3, 16, 21, 0, tzinfo=tz)
-
-        with patch(
+        with freeze_time(
+            fake_now,
             "datetime.datetime",
-            FixedDateTime,
         ), patch(
             "src.gymchallenge.data_paths.data_path",
             return_value="/tmp/mock.json",

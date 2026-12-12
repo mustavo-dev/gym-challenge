@@ -7,6 +7,8 @@ from unittest.mock import patch
 from src.gymchallenge.models import Membership
 from src.ui.services.submit_ui_service import get_submit_page_context
 
+from tests.helpers import freeze_time
+
 BERLIN = ZoneInfo("Europe/Berlin")
 
 class SubmitUiServiceTests(unittest.TestCase):
@@ -62,11 +64,10 @@ class SubmitUiServiceTests(unittest.TestCase):
         ), patch(
             "src.ui.services.submit_ui_service.get_ui_timezone",
             return_value=BERLIN,
-        ), patch(
+        ), freeze_time(
+            fake_now,
             "src.ui.services.submit_ui_service.datetime",
-        ) as mock_datetime:
-            mock_datetime.now.return_value = fake_now
-
+        ):
             context = get_submit_page_context()
 
         participant_choices = context["participant_choices"]
@@ -131,11 +132,10 @@ class SubmitUiServiceTests(unittest.TestCase):
         ), patch(
             "src.ui.services.submit_ui_service.get_ui_timezone",
             return_value=BERLIN,
-        ), patch(
+        ), freeze_time(
+            fake_now,
             "src.ui.services.submit_ui_service.datetime",
-        ) as mock_datetime:
-            mock_datetime.now.return_value = fake_now
-
+        ):
             context = get_submit_page_context()
 
         participant_choices = context["participant_choices"]
@@ -200,11 +200,10 @@ class SubmitUiServiceTests(unittest.TestCase):
         ), patch(
             "src.ui.services.submit_ui_service.get_ui_timezone",
             return_value=BERLIN,
-        ), patch(
+        ), freeze_time(
+            fake_now,
             "src.ui.services.submit_ui_service.datetime",
-        ) as mock_datetime:
-            mock_datetime.now.return_value = fake_now
-
+        ):
             context = get_submit_page_context()
 
         participant_choices = context["participant_choices"]
@@ -269,11 +268,10 @@ class SubmitUiServiceTests(unittest.TestCase):
         ), patch(
             "src.ui.services.submit_ui_service.get_ui_timezone",
             return_value=BERLIN,
-        ), patch(
+        ), freeze_time(
+            fake_now,
             "src.ui.services.submit_ui_service.datetime",
-        ) as mock_datetime:
-            mock_datetime.now.return_value = fake_now
-
+        ):
             context = get_submit_page_context()
 
         participant_choices = context["participant_choices"]
@@ -338,11 +336,10 @@ class SubmitUiServiceTests(unittest.TestCase):
         ), patch(
             "src.ui.services.submit_ui_service.get_ui_timezone",
             return_value=BERLIN,
-        ), patch(
+        ), freeze_time(
+            fake_now,
             "src.ui.services.submit_ui_service.datetime",
-        ) as mock_datetime:
-            mock_datetime.now.return_value = fake_now
-
+        ):
             context = get_submit_page_context()
 
         participant_choices = context["participant_choices"]
