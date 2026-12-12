@@ -10,7 +10,7 @@ from src.gymchallenge.storage_json import load_list
 from src.gymchallenge.membership_ops import is_membership_eligible_at
 from src.ui.config import get_ui_timezone
 
-def get_submit_page_context() -> dict:
+def get_submit_page_context(now: datetime | None = None) -> dict:
     """Return active-cycle submit context for the participant submit page."""
     cycle_rows = load_list(data_path("cycles.json"))
     membership_rows = load_list(data_path("memberships.json"))
@@ -26,7 +26,9 @@ def get_submit_page_context() -> dict:
     display_name_map = build_display_name_map(participant_rows)
 
     ui_tz = get_ui_timezone()
-    now = datetime.now(ui_tz)
+
+    if now is None:
+        now = datetime.now(ui_tz)
 
     active_cycles = [
         cycle

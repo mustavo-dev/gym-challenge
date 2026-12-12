@@ -150,6 +150,183 @@ class UiAlphaRegressionTests(unittest.TestCase):
                 session.get("_flashes", []),
             )
 
+    def test_submit_uses_consistent_timestamp(self):
+        service_now = datetime(2026, 3, 5, 20, 29, 59, tzinfo=BERLIN)
+        request_now = datetime(2026, 3, 5, 20, 30, 1, tzinfo=BERLIN)
+
+        membership_active = Membership(
+            cycle_id="c1",
+            participant_id="p1",
+            active_in_cycle=True,
+            joined_at=datetime(2026, 3, 1, 20, 00, tzinfo=BERLIN),
+            left_at=None,
+            inactive_reason=None,
+            inactive_effective_score_day=None,
+        )
+
+        membership_departed = Membership(
+            cycle_id="c1",
+            participant_id="p2",
+            active_in_cycle=True,
+            joined_at=datetime(2026, 3, 1, 20, 00, tzinfo=BERLIN),
+            left_at=datetime(2026, 3, 5, 20, 30, tzinfo=BERLIN),
+            inactive_reason=None,
+            inactive_effective_score_day=None,
+        )
+
+        memberships = [
+            membership_active,
+            membership_departed,
+        ]
+
+        active_cycle = SimpleNamespace(
+            cycle_id="c1",
+            name="Test Cycle",
+            start_day=date(2026, 3, 1),
+            end_day=date(2026, 3, 7),
+        )
+
+        participant_rows = [
+            {"participant_id": "p1", "first_name": "Active", "last_name": "Participant", "archived": False},
+            {"participant_id": "p2", "first_name": "Departed", "last_name": "Participant", "archived": False},
+        ]
+
+        self.app.config["GYM_TIMEZONE"] = "Europe/Berlin"
+
+        with patch(
+            "src.ui.services.submit_ui_service.load_memberships",
+            return_value=memberships,
+        ), patch(
+            "src.ui.services.submit_ui_service.load_cycles",
+            return_value=[active_cycle],
+        ), patch(
+            "src.ui.services.submit_ui_service.load_list",
+            side_effect=[[], [], participant_rows],
+        ), patch(
+            "src.ui.services.submit_ui_service.get_ui_timezone",
+            return_value=BERLIN,
+        ), patch(
+            "src.gymchallenge.storage_ops.append_row",
+        ) as mock_append_row, patch(
+            "src.ui.routes.participant_routes._run_auto_inactive_and_reactivate",
+        ) as mock_lifecycle, patch(
+            "src.gymchallenge.storage_json.load_list",
+            return_value=[],
+        ), freeze_time(
+            request_now,
+            "datetime.datetime",
+        ), freeze_time(
+            service_now,
+            "src.ui.services.submit_ui_service.datetime",
+        ):
+            response = self.client.post(
+                "/submit",
+                data={
+                    "participant_id": "p2",
+                    "points": "3",
+                },
+                follow_redirects=False,
+            )
+
+        self.assertEqual(response.status_code, 302)
+        mock_append_row.assert_not_called()
+        mock_lifecycle.assert_not_called()
+
+        with self.client.session_transaction() as session:
+            self.assertIn(
+                ("error", "Selected participant is not eligible to submit for the active cycle."),
+                session.get("_flashes", []),
+            )
+
+    def test_submit_records_authoritative_timestamp(self):
+        service_now = datetime(2026, 3, 5, 20, 29, 59, tzinfo=BERLIN)
+        request_now = datetime(2026, 3, 5, 20, 30, 1, tzinfo=BERLIN)
+
+        membership_active = Membership(
+            cycle_id="c1",
+            participant_id="p1",
+            active_in_cycle=True,
+            joined_at=datetime(2026, 3, 5, 20, 30, 00, tzinfo=BERLIN),
+            left_at=None,
+            inactive_reason=None,
+            inactive_effective_score_day=None,
+        )
+
+        membership_departed = Membership(
+            cycle_id="c1",
+            participant_id="p2",
+            active_in_cycle=True,
+            joined_at=datetime(2026, 3, 1, 20, 00, tzinfo=BERLIN),
+            left_at=datetime(2026, 3, 5, 20, 30, tzinfo=BERLIN),
+            inactive_reason=None,
+            inactive_effective_score_day=None,
+        )
+
+        memberships = [
+            membership_active,
+            membership_departed,
+        ]
+
+        active_cycle = SimpleNamespace(
+            cycle_id="c1",
+            name="Test Cycle",
+            start_day=date(2026, 3, 1),
+            end_day=date(2026, 3, 7),
+        )
+
+        participant_rows = [
+            {"participant_id": "p1", "first_name": "Active", "last_name": "Participant", "archived": False},
+            {"participant_id": "p2", "first_name": "Departed", "last_name": "Participant", "archived": False},
+        ]
+
+        self.app.config["GYM_TIMEZONE"] = "Europe/Berlin"
+
+        with patch(
+            "src.ui.services.submit_ui_service.load_memberships",
+            return_value=memberships,
+        ), patch(
+            "src.ui.services.submit_ui_service.load_cycles",
+            return_value=[active_cycle],
+        ), patch(
+            "src.ui.services.submit_ui_service.load_list",
+            side_effect=[[], [], participant_rows],
+        ), patch(
+            "src.ui.services.submit_ui_service.get_ui_timezone",
+            return_value=BERLIN,
+        ), patch(
+            "src.gymchallenge.storage_ops.append_row",
+        ) as mock_append_row, patch(
+            "src.ui.routes.participant_routes._run_auto_inactive_and_reactivate",
+        ) as mock_lifecycle, patch(
+            "src.gymchallenge.storage_json.load_list",
+            return_value=[],
+        ), freeze_time(
+            request_now,
+            "datetime.datetime",
+        ), freeze_time(
+            service_now,
+            "src.ui.services.submit_ui_service.datetime",
+        ):
+            response = self.client.post(
+                "/submit",
+                data={
+                    "participant_id": "p1",
+                    "points": "3",
+                },
+                follow_redirects=False,
+            )
+
+        self.assertEqual(response.status_code, 302)
+        mock_append_row.assert_called_once()
+        mock_lifecycle.assert_called_once()
+
+        recorded_row = mock_append_row.call_args.args[1]
+
+        self.assertEqual(recorded_row["participant_id"], "p1")
+        self.assertEqual(recorded_row["cycle_id"], "c1")
+        self.assertEqual(recorded_row["points"], 3)
+        self.assertEqual(recorded_row["submitted_at"], request_now.isoformat())
+
     def test_correction_rejects_non_member_for_matching_cycle(self) -> None:
         """A correction must not be written for a participant outside the cycle."""
         with patch(
