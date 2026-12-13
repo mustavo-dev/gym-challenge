@@ -203,15 +203,15 @@ def submit_page():
 
         try:
             validate_submission(
-            cycle_id=active_cycle.cycle_id,
-            participant_id=participant_id,
-            points=points,
-            submitted_at=now,
-            memberships=context["memberships"],
-            cycles=context["cycles"],
-            submissions=existing_submissions,
-            tz=ui_tz,
-        )
+                cycle_id=active_cycle.cycle_id,
+                participant_id=participant_id,
+                points=points,
+                submitted_at=now,
+                memberships=context["memberships"],
+                cycles=context["cycles"],
+                submissions=existing_submissions,
+                tz=ui_tz,
+            )
         except SubmissionValidationError as exc:
             flash(
                 SUBMISSION_ERROR_MESSAGES.get(exc.code, str(exc)),
