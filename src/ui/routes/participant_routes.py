@@ -148,6 +148,7 @@ participant_bp = Blueprint(
 @participant_bp.route("/submit", methods=["GET", "POST"])
 def submit_page():
     from datetime import datetime
+    from src.gymchallenge.submission_ops import has_duplicate_submission, validate_submission_points
 
     ui_tz = get_ui_timezone()
     now = datetime.now(ui_tz)
@@ -179,7 +180,9 @@ def submit_page():
             flash("Daily score must be a valid number.", "error")
             return redirect(url_for(".submit_page"))
 
-        if points < -3 or points > 5:
+        try:
+            validate_submission_points(points=points)
+        except ValueError:
             flash("Daily score must be between -3 and 5.", "error")
             return redirect(url_for(".submit_page"))
 
@@ -189,7 +192,6 @@ def submit_page():
         from src.gymchallenge.scoring_time import score_day_for_timestamp
         from src.gymchallenge.storage_json import load_list
         from src.gymchallenge.storage_ops import append_row
-        from src.gymchallenge.submission_ops import has_duplicate_submission
 
         active_cycle = context["active_cycle"]
         score_day = score_day_for_timestamp(now, ui_tz)

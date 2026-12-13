@@ -27,7 +27,7 @@ from src.gymchallenge.cycle_rules import score_day_in_cycle
 from src.gymchallenge.display_names import build_display_name_map
 from src.gymchallenge.demo_data_generator import generate_demo_participants, generate_demo_memberships, generate_demo_submissions
 from src.gymchallenge.loaders import load_memberships, load_cycles, load_submissions, load_corrections, load_membership_events
-from src.gymchallenge.submission_ops import has_duplicate_submission
+from src.gymchallenge.submission_ops import has_duplicate_submission, validate_submission_points
 
 RUNTIME_TZ = get_runtime_timezone()
 RUNTIME_ADMIN_NAME = get_runtime_admin_name()
@@ -151,8 +151,7 @@ def cmd_submission_add(args: argparse.Namespace) -> int:
     participant_id = args.participant_id.strip()
     points = int(args.points)
 
-    if points < -3 or points > 5:
-        raise ValueError("points must be between -3 and 5")
+    validate_submission_points(points=points)
 
     if args.submitted_at:
         submitted_at = datetime.fromisoformat(args.submitted_at)

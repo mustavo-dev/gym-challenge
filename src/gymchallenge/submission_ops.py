@@ -17,3 +17,7 @@ def has_duplicate_submission(
         ):
             return True
     return False
+
+def validate_submission_points(points: int) -> None:
+    if points < -3 or points > 5:
+        raise ValueError("Points must be between -3 and 5")

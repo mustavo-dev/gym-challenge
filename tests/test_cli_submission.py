@@ -451,3 +451,41 @@ class CliSubmissionTests(unittest.TestCase):
                 cmd_submission_add(args)
 
         mock_append_row.assert_not_called()
+
+    def test_submission_rejects_invalid_points(self):
+        membership_departed = Membership(
+            cycle_id="c1",
+            participant_id="p1",
+            active_in_cycle=True,
+            joined_at=datetime(2026, 3, 1, 20, 00, tzinfo=BERLIN),
+            left_at=datetime(2026, 3, 5, 20, 30, tzinfo=BERLIN),
+            inactive_reason=None,
+            inactive_effective_score_day=None,
+        )
+
+        args = Namespace(
+            cycle_id="c1",
+            participant_id="p1",
+            points="6",
+            submitted_at="2026-03-05T20:15:00+01:00",
+        )
+
+        with patch(
+            "src.main.load_list",
+            return_value=[],
+        ), patch(
+            "src.main.load_memberships",
+            return_value=[membership_departed,]
+        ), patch(
+            "src.main.RUNTIME_TZ",
+            new=BERLIN,
+        ), patch(
+            "src.main.load_cycles",
+            return_value=[TEST_CYCLE],
+        ), patch(
+            "src.main.append_row",
+        ) as mock_append_row:
+            with self.assertRaisesRegex(ValueError, "between -3 and 5"):
+                cmd_submission_add(args)
+
+        mock_append_row.assert_not_called()

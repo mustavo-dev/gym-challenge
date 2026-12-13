@@ -2,7 +2,7 @@ import unittest
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 from src.gymchallenge.models import Submission
-from src.gymchallenge.submission_ops import has_duplicate_submission
+from src.gymchallenge.submission_ops import has_duplicate_submission, validate_submission_points
 
 BERLIN = ZoneInfo("Europe/Berlin")
 
@@ -160,3 +160,17 @@ class SubmissionOpsTests(unittest.TestCase):
         )
 
         self.assertTrue(result)
+
+    def test_rejects_points_below_minimum(self):
+        with self.assertRaisesRegex(ValueError, "between -3 and 5"):
+            validate_submission_points(points=-4)
+
+    def test_rejects_points_above_maximum(self):
+        with self.assertRaisesRegex(ValueError, "between -3 and 5"):
+            validate_submission_points(points=6)
+
+    def test_accepts_minimum_points(self):
+        validate_submission_points(points=-3)
+
+    def test_accepts_maximum_points(self):
+        validate_submission_points(points=5)
