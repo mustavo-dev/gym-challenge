@@ -6,7 +6,7 @@ from unittest.mock import patch
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
-from src.gymchallenge.models import Membership
+from src.gymchallenge.models import Membership, Submission
 from src.ui.app import create_app
 
 from tests.helpers import freeze_time
@@ -326,6 +326,102 @@ class UiAlphaRegressionTests(unittest.TestCase):
         self.assertEqual(recorded_row["cycle_id"], "c1")
         self.assertEqual(recorded_row["points"], 3)
         self.assertEqual(recorded_row["submitted_at"], request_now.isoformat())
+
+    def test_submit_rejects_duplicate_submission(self):
+        request_now = datetime(2026, 3, 5, 9, 00, tzinfo=BERLIN)
+
+        membership_active = Membership(
+            cycle_id="c1",
+            participant_id="p1",
+            active_in_cycle=True,
+            joined_at=datetime(2026, 3, 1, 20, 00, tzinfo=BERLIN),
+            left_at=None,
+            inactive_reason=None,
+            inactive_effective_score_day=None,
+        )
+
+        membership_departed = Membership(
+            cycle_id="c1",
+            participant_id="p2",
+            active_in_cycle=True,
+            joined_at=datetime(2026, 3, 1, 20, 00, tzinfo=BERLIN),
+            left_at=datetime(2026, 3, 5, 20, 30, tzinfo=BERLIN),
+            inactive_reason=None,
+            inactive_effective_score_day=None,
+        )
+
+        memberships = [
+            membership_active,
+            membership_departed,
+        ]
+
+        active_cycle = SimpleNamespace(
+            cycle_id="c1",
+            name="Test Cycle",
+            start_day=date(2026, 3, 1),
+            end_day=date(2026, 3, 7),
+        )
+
+        participant_rows = [
+            {"participant_id": "p1", "first_name": "Active", "last_name": "Participant", "archived": False},
+            {"participant_id": "p2", "first_name": "Departed", "last_name": "Participant", "archived": False},
+        ]
+
+        self.app.config["GYM_TIMEZONE"] = "Europe/Berlin"
+
+        existing_submission = Submission(
+            submission_id="s1",
+            cycle_id="c1",
+            participant_id="p1",
+            submitted_at=datetime(2026, 3, 4, 21, 00, tzinfo=BERLIN),
+            points=5,
+            source="manual",
+        )
+
+        with patch(
+            "src.ui.services.submit_ui_service.load_memberships",
+            return_value=memberships,
+        ), patch(
+            "src.ui.services.submit_ui_service.load_cycles",
+            return_value=[active_cycle],
+        ), patch(
+            "src.ui.services.submit_ui_service.load_list",
+            side_effect=[[], [], participant_rows],
+        ), patch(
+            "src.ui.services.submit_ui_service.get_ui_timezone",
+            return_value=BERLIN,
+        ), patch(
+            "src.gymchallenge.storage_ops.append_row",
+        ) as mock_append_row, patch(
+            "src.ui.routes.participant_routes._run_auto_inactive_and_reactivate",
+        ) as mock_lifecycle, patch(
+            "src.gymchallenge.storage_json.load_list",
+            return_value=[],
+        ), patch(
+            "src.gymchallenge.loaders.load_submissions",
+            return_value=[existing_submission],
+        ), freeze_time(
+            request_now,
+            "datetime.datetime",
+        ):
+            response = self.client.post(
+                "/submit",
+                data={
+                    "participant_id": "p1",
+                    "points": "3",
+                },
+                follow_redirects=False,
+            )
+
+        self.assertEqual(response.status_code, 302)
+        mock_append_row.assert_not_called()
+        mock_lifecycle.assert_not_called()
+
+        with self.client.session_transaction() as session:
+            self.assertIn(
+                ("error", "A submission for this participant has already been recorded for the current score day."),
+                session.get("_flashes", []),
+            )
 
     def test_correction_rejects_non_member_for_matching_cycle(self) -> None:
         """A correction must not be written for a participant outside the cycle."""

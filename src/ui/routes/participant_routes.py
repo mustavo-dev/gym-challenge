@@ -189,6 +189,7 @@ def submit_page():
         from src.gymchallenge.scoring_time import score_day_for_timestamp
         from src.gymchallenge.storage_json import load_list
         from src.gymchallenge.storage_ops import append_row
+        from src.gymchallenge.submission_ops import has_duplicate_submission
 
         active_cycle = context["active_cycle"]
         score_day = score_day_for_timestamp(now, ui_tz)
@@ -200,11 +201,12 @@ def submit_page():
         existing_rows = load_list(data_path("submissions.json"))
         existing_submissions = load_submissions(existing_rows)
 
-        duplicate_exists = any(
-            submission.cycle_id == active_cycle.cycle_id
-            and submission.participant_id == participant_id
-            and score_day_for_timestamp(submission.submitted_at, ui_tz) == score_day
-            for submission in existing_submissions
+        duplicate_exists = has_duplicate_submission(
+            submissions=existing_submissions,
+            cycle_id=active_cycle.cycle_id,
+            participant_id=participant_id,
+            score_day=score_day,
+            tz=ui_tz,
         )
 
         if duplicate_exists:

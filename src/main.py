@@ -9,6 +9,7 @@ from src.gymchallenge.runtime_config import get_runtime_timezone, get_runtime_ad
 
 from src.gymchallenge.models import Submission, Correction, Membership, MembershipEvent, Cycle
 from src.gymchallenge.scoring_engine import compute_daily_scores, build_leaderboard, detect_auto_inactive, apply_auto_inactive, reactivate_member
+from src.gymchallenge.scoring_time import score_day_for_timestamp
 from src.gymchallenge.storage_json import load_list, save_list
 from src.gymchallenge.data_paths import data_path, exports_path
 from src.gymchallenge.participant_ops import generate_participant_id
@@ -22,9 +23,11 @@ from src.gymchallenge.reactivation_ops import detect_auto_reactivate
 from src.gymchallenge.cycle_ops import build_cycle_id, build_cycle_name, has_active_cycle, has_cycle_id
 from src.gymchallenge.cycle_timeline import cycle_status, cycle_overlaps_existing, cycle_window_start, cycle_window_end
 from src.gymchallenge.cycle_store import find_cycle_row
+from src.gymchallenge.cycle_rules import score_day_in_cycle
 from src.gymchallenge.display_names import build_display_name_map
 from src.gymchallenge.demo_data_generator import generate_demo_participants, generate_demo_memberships, generate_demo_submissions
 from src.gymchallenge.loaders import load_memberships, load_cycles, load_submissions, load_corrections, load_membership_events
+from src.gymchallenge.submission_ops import has_duplicate_submission
 
 RUNTIME_TZ = get_runtime_timezone()
 RUNTIME_ADMIN_NAME = get_runtime_admin_name()
@@ -173,6 +176,43 @@ def cmd_submission_add(args: argparse.Namespace) -> int:
         timestamp=submitted_at,
     ):
         raise ValueError("Participant is not eligible to submit at the specified timestamp.")
+
+    score_day = score_day_for_timestamp(dt=submitted_at, tz=RUNTIME_TZ)
+
+    if score_day is None:
+        raise ValueError("Submission is outside the scoring window")
+
+    cycles = load_cycles(load_list(data_path("cycles.json")))
+
+    matching_cycle = None
+
+    for cycle in cycles:
+        if cycle.cycle_id == cycle_id:
+            matching_cycle = cycle
+            break
+
+    if matching_cycle is None:
+        raise ValueError("Cycle not found")
+
+    if not score_day_in_cycle(
+        score_day=score_day,
+        cycle_start=matching_cycle.start_day,
+        cycle_end=matching_cycle.end_day,
+    ):
+        raise ValueError("Outside the cycle date range")
+
+    existing_submissions = load_submissions(
+        load_list(data_path("submissions.json"))
+    )
+
+    if has_duplicate_submission(
+        submissions=existing_submissions,
+        cycle_id=cycle_id,
+        participant_id=participant_id,
+        score_day=score_day,
+        tz=RUNTIME_TZ,
+    ) is True:
+        raise ValueError("A submission for this participant has already been recorded for this score day.")
 
     row = {
         "submission_id": new_submission_id(),
