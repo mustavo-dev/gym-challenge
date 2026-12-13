@@ -5,6 +5,7 @@ __pycache__/
 secrets/
 .DS_Store
 Thumbs.db
+
 # Local runtime data (not committed)
 data/*.json
 exports/*.csv
@@ -15,3 +16,6 @@ exports/*.csv
 
 # Local instance configuration
 instance/config.py
+
+# Local editor settings
+.vscode/
