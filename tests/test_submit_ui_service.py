@@ -79,6 +79,8 @@ class SubmitUiServiceTests(unittest.TestCase):
             participant_ids.append(participant_id)
 
         self.assertEqual(participant_ids, ["p1"])
+        self.assertEqual(context["memberships"], memberships)
+        self.assertEqual(context["cycles"], [active_cycle])
 
     def test_submit_choices_include_inactive_members(self):
         fake_now = datetime(2026, 3, 5, 21, 00, tzinfo=BERLIN)

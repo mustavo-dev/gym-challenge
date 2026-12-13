@@ -1,7 +1,15 @@
-from datetime import date
+from datetime import date, datetime
 from zoneinfo import ZoneInfo
-from .models import Submission
+
+from .models import Cycle, Membership, Submission
 from .scoring_time import score_day_for_timestamp
+from .membership_ops import is_membership_eligible_at
+from .cycle_rules import score_day_in_cycle
+
+class SubmissionValidationError(ValueError):
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
 
 def has_duplicate_submission(
         submissions: list[Submission],
@@ -20,4 +28,87 @@ def has_duplicate_submission(
 
 def validate_submission_points(points: int) -> None:
     if points < -3 or points > 5:
-        raise ValueError("Points must be between -3 and 5")
+        raise SubmissionValidationError(
+            code="invalid_points",
+            message="Points must be between -3 and 5",
+        )
+
+def validate_submission(
+        cycle_id: str,
+        participant_id: str,
+        points: int,
+        submitted_at: datetime,
+        memberships: list[Membership],
+        cycles: list[Cycle],
+        submissions: list[Submission],
+        tz: ZoneInfo,
+) -> date:
+
+    validate_submission_points(points=points)
+
+    matching_membership = None
+
+    for membership in memberships:
+        if membership.cycle_id == cycle_id and membership.participant_id == participant_id:
+            matching_membership = membership
+            break
+
+    if matching_membership is None:
+        raise SubmissionValidationError(
+            code="membership_not_found",
+            message="Participant is not a member of the specified cycle.",
+        )
+
+    if not is_membership_eligible_at(
+        membership=matching_membership,
+        timestamp=submitted_at,
+    ):
+        raise SubmissionValidationError(
+            code="membership_ineligible",
+            message="Participant is not eligible to submit at the specified timestamp."
+        )
+
+    score_day = score_day_for_timestamp(dt=submitted_at, tz=tz)
+
+    if score_day is None:
+        raise SubmissionValidationError(
+            code="outside_scoring_window",
+            message="Submission is outside the scoring window."
+        )
+
+    matching_cycle = None
+
+    for cycle in cycles:
+        if cycle.cycle_id == cycle_id:
+            matching_cycle = cycle
+            break
+
+    if matching_cycle is None:
+        raise SubmissionValidationError(
+            code="cycle_not_found",
+            message="Cycle not found."
+        )
+
+    if not score_day_in_cycle(
+        score_day=score_day,
+        cycle_start=matching_cycle.start_day,
+        cycle_end=matching_cycle.end_day,
+    ):
+        raise SubmissionValidationError(
+            code="outside_cycle_range",
+            message="Outside the cycle date range."
+        )
+
+    if has_duplicate_submission(
+        submissions=submissions,
+        cycle_id=cycle_id,
+        participant_id=participant_id,
+        score_day=score_day,
+        tz=tz,
+    ) is True:
+        raise SubmissionValidationError(
+            code="duplicate_submission",
+            message="A submission for this participant has already been recorded for this score day."
+        )
+
+    return score_day

@@ -145,10 +145,20 @@ participant_bp = Blueprint(
     __name__,
 )
 
+SUBMISSION_ERROR_MESSAGES = {
+    "invalid_points": "Daily score must be between -3 and 5.",
+    "membership_not_found": "Selected participant is not eligible to submit for the active cycle.",
+    "membership_ineligible": "Selected participant is not eligible to submit for the active cycle.",
+    "outside_scoring_window": "Submissions are only accepted during the active scoring window.",
+    "cycle_not_found": "No active cycle is currently accepting submissions.",
+    "outside_cycle_range": "No active cycle is currently accepting submissions.",
+    "duplicate_submission": "A submission for this participant has already been recorded for the current score day.",
+}
+
 @participant_bp.route("/submit", methods=["GET", "POST"])
 def submit_page():
     from datetime import datetime
-    from src.gymchallenge.submission_ops import has_duplicate_submission, validate_submission_points
+    from src.gymchallenge.submission_ops import validate_submission, SubmissionValidationError
 
     ui_tz = get_ui_timezone()
     now = datetime.now(ui_tz)
@@ -180,39 +190,33 @@ def submit_page():
             flash("Daily score must be a valid number.", "error")
             return redirect(url_for(".submit_page"))
 
-        try:
-            validate_submission_points(points=points)
-        except ValueError:
-            flash("Daily score must be between -3 and 5.", "error")
-            return redirect(url_for(".submit_page"))
-
         from src.gymchallenge.data_paths import data_path
         from src.gymchallenge.id_ops import new_submission_id
         from src.gymchallenge.loaders import load_submissions
-        from src.gymchallenge.scoring_time import score_day_for_timestamp
         from src.gymchallenge.storage_json import load_list
         from src.gymchallenge.storage_ops import append_row
 
         active_cycle = context["active_cycle"]
-        score_day = score_day_for_timestamp(now, ui_tz)
-
-        if score_day is None:
-            flash("Submissions are only accepted during the active scoring window.", "error")
-            return redirect(url_for(".submit_page"))
 
         existing_rows = load_list(data_path("submissions.json"))
         existing_submissions = load_submissions(existing_rows)
 
-        duplicate_exists = has_duplicate_submission(
-            submissions=existing_submissions,
+        try:
+            validate_submission(
             cycle_id=active_cycle.cycle_id,
             participant_id=participant_id,
-            score_day=score_day,
+            points=points,
+            submitted_at=now,
+            memberships=context["memberships"],
+            cycles=context["cycles"],
+            submissions=existing_submissions,
             tz=ui_tz,
         )
-
-        if duplicate_exists:
-            flash("A submission for this participant has already been recorded for the current score day.", "error")
+        except SubmissionValidationError as exc:
+            flash(
+                SUBMISSION_ERROR_MESSAGES.get(exc.code, str(exc)),
+                "error",
+            )
             return redirect(url_for(".submit_page"))
 
         row = {

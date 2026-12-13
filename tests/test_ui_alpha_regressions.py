@@ -6,12 +6,31 @@ from unittest.mock import patch
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
-from src.gymchallenge.models import Membership, Submission
+from src.gymchallenge.models import Cycle, Membership, Submission
 from src.ui.app import create_app
 
 from tests.helpers import freeze_time
 
 BERLIN=ZoneInfo("Europe/Berlin")
+
+TEST_CYCLE = Cycle(
+    cycle_id="spring26",
+    name="Spring 2026",
+    start_day=date(2026, 3, 10),
+    end_day=date(2026, 3, 30),
+    created_at=datetime(2026, 3, 10, 19, 00, tzinfo=BERLIN),
+    active=True,
+)
+
+TEST_MEMBERSHIP = Membership(
+    cycle_id="spring26",
+    participant_id="walker-luke-01",
+    active_in_cycle=True,
+    joined_at=datetime(2026, 3, 10, 20, 00, tzinfo=BERLIN),
+    left_at=None,
+    inactive_reason=None,
+    inactive_effective_score_day=None,
+)
 
 class UiAlphaRegressionTests(unittest.TestCase):
     """Regression coverage for Flask request paths exposed by alpha."""
@@ -23,16 +42,24 @@ class UiAlphaRegressionTests(unittest.TestCase):
 
     def test_submit_rejects_invalid_window_when_score_day_is_none(self) -> None:
         """An invalid scoring-window submission must not be written to storage."""
+        fake_now = datetime(2026, 3, 16, 12, 00, tzinfo=BERLIN)
+        self.app.config["GYM_TIMEZONE"] = "Europe/Berlin"
+
         context = {
             "submit_enabled": True,
-            "active_cycle": SimpleNamespace(cycle_id="spring26", name="Spring 2026", start_day=date(2026, 3, 10), end_day=date(2026, 3, 30)),
+            "active_cycle": TEST_CYCLE,
             "participant_choices": [
                 {"participant_id": "walker-luke-01"},
             ],
+            "cycles": [TEST_CYCLE],
+            "memberships": [TEST_MEMBERSHIP],
             "submit_message": "",
         }
 
-        with patch(
+        with freeze_time(
+            fake_now,
+            "datetime.datetime",
+        ), patch(
             "src.ui.routes.participant_routes.get_submit_page_context",
             return_value=context,
         ), patch(
@@ -44,9 +71,6 @@ class UiAlphaRegressionTests(unittest.TestCase):
         ), patch(
             "src.gymchallenge.loaders.load_submissions",
             return_value=[],
-        ), patch(
-            "src.gymchallenge.scoring_time.score_day_for_timestamp",
-            return_value=None,
         ), patch(
             "src.gymchallenge.id_ops.new_submission_id",
             return_value="sub-001",
@@ -695,7 +719,9 @@ class UiAlphaRegressionTests(unittest.TestCase):
 
         context = {
             "submit_enabled": True,
-            "active_cycle": SimpleNamespace(cycle_id="spring26", name="Spring 2026", start_day=date(2026, 3, 10), end_day=date(2026, 3, 30)),
+            "active_cycle": TEST_CYCLE,
+            "cycles": [TEST_CYCLE],
+            "memberships": [TEST_MEMBERSHIP],
             "participant_choices": [
                 {"participant_id": "walker-luke-01", "display_name": "Luke Walker"},
             ],
@@ -722,13 +748,12 @@ class UiAlphaRegressionTests(unittest.TestCase):
             "src.gymchallenge.loaders.load_submissions",
             return_value=[],
         ), patch(
-            "src.gymchallenge.scoring_time.score_day_for_timestamp",
-            return_value=date(2026, 3, 15),
-        ), patch(
             "src.gymchallenge.id_ops.new_submission_id",
             return_value="sub-001",
         ), patch(
             "src.gymchallenge.storage_ops.append_row",
+        ), patch(
+            "src.ui.routes.participant_routes._run_auto_inactive_and_reactivate",
         ):
             response = self.client.post(
                 "/submit",
@@ -801,7 +826,9 @@ class UiAlphaRegressionTests(unittest.TestCase):
 
         context = {
             "submit_enabled": True,
-            "active_cycle": SimpleNamespace(cycle_id="spring26", name="Spring 2026", start_day=date(2026, 3, 10), end_day=date(2026, 3, 30)),
+            "active_cycle": TEST_CYCLE,
+            "cycles": [TEST_CYCLE],
+            "memberships": [TEST_MEMBERSHIP],
             "participant_choices": [
                 {"participant_id": "walker-luke-01", "display_name": "Luke Walker"},
             ],
@@ -824,13 +851,12 @@ class UiAlphaRegressionTests(unittest.TestCase):
             "src.gymchallenge.loaders.load_submissions",
             return_value=[],
         ), patch(
-            "src.gymchallenge.scoring_time.score_day_for_timestamp",
-            return_value=date(2026, 3, 15),
-        ), patch(
             "src.gymchallenge.id_ops.new_submission_id",
             return_value="sub-001",
         ), patch(
             "src.gymchallenge.storage_ops.append_row",
+        ), patch(
+            "src.ui.routes.participant_routes._run_auto_inactive_and_reactivate",
         ):
             response = self.client.post(
                 "/submit",

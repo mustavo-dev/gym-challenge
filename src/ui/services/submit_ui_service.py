@@ -40,6 +40,8 @@ def get_submit_page_context(now: datetime | None = None) -> dict:
         return {
             "active_cycle": None,
             "participant_choices": [],
+            "cycles": cycles,
+            "memberships": memberships,
             "submit_enabled": False,
             "submit_message": "No active cycle is currently accepting submissions.",
         }
@@ -79,6 +81,8 @@ def get_submit_page_context(now: datetime | None = None) -> dict:
     return {
         "active_cycle": active_cycle,
         "participant_choices": participant_choices,
+        "cycles": cycles,
+        "memberships": memberships,
         "submit_enabled": True,
         "submit_message": "",
     }
