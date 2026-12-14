@@ -158,7 +158,8 @@ SUBMISSION_ERROR_MESSAGES = {
 @participant_bp.route("/submit", methods=["GET", "POST"])
 def submit_page():
     from datetime import datetime
-    from src.gymchallenge.submission_ops import validate_submission, SubmissionValidationError
+    from src.gymchallenge.submission_ops import SubmissionValidationError
+    from src.gymchallenge.submission_service import record_submission
 
     ui_tz = get_ui_timezone()
     now = datetime.now(ui_tz)
@@ -190,27 +191,18 @@ def submit_page():
             flash("Daily score must be a valid number.", "error")
             return redirect(url_for(".submit_page"))
 
-        from src.gymchallenge.data_paths import data_path
-        from src.gymchallenge.id_ops import new_submission_id
-        from src.gymchallenge.loaders import load_submissions
-        from src.gymchallenge.storage_json import load_list
-        from src.gymchallenge.storage_ops import append_row
-
         active_cycle = context["active_cycle"]
 
-        existing_rows = load_list(data_path("submissions.json"))
-        existing_submissions = load_submissions(existing_rows)
-
         try:
-            validate_submission(
+            record_submission(
                 cycle_id=active_cycle.cycle_id,
                 participant_id=participant_id,
                 points=points,
                 submitted_at=now,
                 memberships=context["memberships"],
                 cycles=context["cycles"],
-                submissions=existing_submissions,
                 tz=ui_tz,
+                source="ui",
             )
         except SubmissionValidationError as exc:
             flash(
@@ -218,17 +210,6 @@ def submit_page():
                 "error",
             )
             return redirect(url_for(".submit_page"))
-
-        row = {
-            "submission_id": new_submission_id(),
-            "cycle_id": active_cycle.cycle_id,
-            "participant_id": participant_id,
-            "submitted_at": now.isoformat(),
-            "points": points,
-            "source": "ui",
-        }
-
-        append_row(data_path("submissions.json"), row)
 
         _run_auto_inactive_and_reactivate(active_cycle, ui_tz)
 

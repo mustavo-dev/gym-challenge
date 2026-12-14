@@ -14,7 +14,6 @@ from src.gymchallenge.data_paths import data_path, exports_path
 from src.gymchallenge.participant_ops import generate_participant_id
 from src.gymchallenge.storage_ops import append_row
 from src.gymchallenge.membership_ops import has_membership
-from src.gymchallenge.id_ops import new_submission_id, new_correction_id
 from src.gymchallenge.membership_store import find_membership_index
 from src.gymchallenge.membership_event_ops import append_membership_event
 from src.gymchallenge.system_event_ops import append_missing_auto_inactive_events, append_missing_auto_reactivate_events
@@ -25,7 +24,7 @@ from src.gymchallenge.cycle_store import find_cycle_row
 from src.gymchallenge.display_names import build_display_name_map
 from src.gymchallenge.demo_data_generator import generate_demo_participants, generate_demo_memberships, generate_demo_submissions
 from src.gymchallenge.loaders import load_memberships, load_cycles, load_submissions, load_corrections, load_membership_events
-from src.gymchallenge.submission_ops import validate_submission
+from src.gymchallenge.submission_service import record_submission
 
 RUNTIME_TZ = get_runtime_timezone()
 RUNTIME_ADMIN_NAME = get_runtime_admin_name()
@@ -156,29 +155,17 @@ def cmd_submission_add(args: argparse.Namespace) -> int:
 
     memberships = load_memberships(load_list(data_path("memberships.json")))
     cycles = load_cycles(load_list(data_path("cycles.json")))
-    existing_submissions = load_submissions(load_list(data_path("submissions.json")))
 
-    validate_submission(
+    row = record_submission(
         cycle_id=cycle_id,
         participant_id=participant_id,
         points=points,
         submitted_at=submitted_at,
         memberships=memberships,
         cycles=cycles,
-        submissions=existing_submissions,
         tz=RUNTIME_TZ,
+        source="manual",
     )
-
-    row = {
-        "submission_id": new_submission_id(),
-        "cycle_id": cycle_id,
-        "participant_id": participant_id,
-        "submitted_at": submitted_at.isoformat(),
-        "points": points,
-        "source": "manual",
-    }
-
-    append_row(data_path("submissions.json"), row)
 
     print(f"Added submission: {row['submission_id']} participant={participant_id} points={points} at={row['submitted_at']}")
     return 0

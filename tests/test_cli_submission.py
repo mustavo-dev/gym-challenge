@@ -41,10 +41,13 @@ class CliSubmissionTests(unittest.TestCase):
             "src.main.load_list",
             return_value=[],
         ), patch(
+            "src.gymchallenge.submission_service.load_list",
+            return_value=[],
+        ), patch(
             "src.main.load_memberships",
             return_value=[membership_departed,]
         ), patch(
-            "src.main.append_row",
+            "src.gymchallenge.submission_service.append_row",
         ) as mock_append_row:
             with self.assertRaisesRegex(ValueError, "not eligible to submit"):
                 cmd_submission_add(args)
@@ -72,12 +75,15 @@ class CliSubmissionTests(unittest.TestCase):
         with patch(
             "src.main.load_list",
             return_value=[],
-            ), patch(
+        ), patch(
+            "src.gymchallenge.submission_service.load_list",
+            return_value=[],
+        ), patch(
             "src.main.load_memberships",
             return_value=[membership_other_cycle,]
-            ), patch(
-            "src.main.append_row",
-            ) as mock_append_row:
+        ), patch(
+            "src.gymchallenge.submission_service.append_row",
+        ) as mock_append_row:
             with self.assertRaisesRegex(ValueError, "not a member of the specified cycle"):
                 cmd_submission_add(args)
 
@@ -105,10 +111,13 @@ class CliSubmissionTests(unittest.TestCase):
             "src.main.load_list",
             return_value=[],
         ), patch(
+            "src.gymchallenge.submission_service.load_list",
+            return_value=[],
+        ), patch(
             "src.main.load_memberships",
             return_value=[membership_future,]
         ), patch(
-            "src.main.append_row",
+            "src.gymchallenge.submission_service.append_row",
         ) as mock_append_row:
             with self.assertRaisesRegex(ValueError, "not eligible to submit"):
                 cmd_submission_add(args)
@@ -137,6 +146,9 @@ class CliSubmissionTests(unittest.TestCase):
             "src.main.load_list",
             return_value=[],
         ), patch(
+            "src.gymchallenge.submission_service.load_list",
+            return_value=[],
+        ), patch(
             "src.main.load_memberships",
             return_value=[membership_departed,]
         ), patch(
@@ -146,7 +158,7 @@ class CliSubmissionTests(unittest.TestCase):
             "src.main.load_cycles",
             return_value=[TEST_CYCLE],
         ), patch(
-            "src.main.append_row",
+            "src.gymchallenge.submission_service.append_row",
         ) as mock_append_row:
             result = cmd_submission_add(args)
 
@@ -183,13 +195,16 @@ class CliSubmissionTests(unittest.TestCase):
             "src.main.load_list",
             return_value=[],
         ), patch(
+            "src.gymchallenge.submission_service.load_list",
+            return_value=[],
+        ), patch(
             "src.main.load_memberships",
             return_value=[membership_departed,]
         ), patch(
             "src.main.RUNTIME_TZ",
             new=BERLIN,
         ), patch(
-            "src.main.append_row",
+            "src.gymchallenge.submission_service.append_row",
         ) as mock_append_row:
             with self.assertRaisesRegex(ValueError, "scoring window"):
                 cmd_submission_add(args)
@@ -218,6 +233,9 @@ class CliSubmissionTests(unittest.TestCase):
             "src.main.load_list",
             return_value=[],
         ), patch(
+            "src.gymchallenge.submission_service.load_list",
+            return_value=[],
+        ), patch(
             "src.main.load_memberships",
             return_value=[membership_departed,]
         ), patch(
@@ -227,7 +245,7 @@ class CliSubmissionTests(unittest.TestCase):
             "src.main.load_cycles",
             return_value=[TEST_CYCLE],
         ), patch(
-            "src.main.append_row",
+            "src.gymchallenge.submission_service.append_row",
         ) as mock_append_row:
             result = cmd_submission_add(args)
 
@@ -264,6 +282,9 @@ class CliSubmissionTests(unittest.TestCase):
             "src.main.load_list",
             return_value=[],
         ), patch(
+            "src.gymchallenge.submission_service.load_list",
+            return_value=[],
+        ), patch(
             "src.main.load_memberships",
             return_value=[membership_departed,]
         ), patch(
@@ -273,7 +294,7 @@ class CliSubmissionTests(unittest.TestCase):
             "src.main.load_cycles",
             return_value=[],
         ), patch(
-            "src.main.append_row",
+            "src.gymchallenge.submission_service.append_row",
         ) as mock_append_row:
             with self.assertRaisesRegex(ValueError, "Cycle not found"):
                 cmd_submission_add(args)
@@ -302,6 +323,9 @@ class CliSubmissionTests(unittest.TestCase):
             "src.main.load_list",
             return_value=[],
         ), patch(
+            "src.gymchallenge.submission_service.load_list",
+            return_value=[],
+        ), patch(
             "src.main.load_memberships",
             return_value=[membership_active,]
         ), patch(
@@ -311,7 +335,7 @@ class CliSubmissionTests(unittest.TestCase):
             "src.main.load_cycles",
             return_value=[TEST_CYCLE],
         ), patch(
-            "src.main.append_row",
+            "src.gymchallenge.submission_service.append_row",
         ) as mock_append_row:
             with self.assertRaisesRegex(ValueError, "Outside the cycle date range"):
                 cmd_submission_add(args)
@@ -340,6 +364,9 @@ class CliSubmissionTests(unittest.TestCase):
             "src.main.load_list",
             return_value=[],
         ), patch(
+            "src.gymchallenge.submission_service.load_list",
+            return_value=[],
+        ), patch(
             "src.main.load_memberships",
             return_value=[membership_active,]
         ), patch(
@@ -349,7 +376,7 @@ class CliSubmissionTests(unittest.TestCase):
             "src.main.load_cycles",
             return_value=[TEST_CYCLE],
         ), patch(
-            "src.main.append_row",
+            "src.gymchallenge.submission_service.append_row",
         ) as mock_append_row:
             with self.assertRaisesRegex(ValueError, "Outside the cycle date range"):
                 cmd_submission_add(args)
@@ -378,6 +405,9 @@ class CliSubmissionTests(unittest.TestCase):
             "src.main.load_list",
             return_value=[],
         ), patch(
+            "src.gymchallenge.submission_service.load_list",
+            return_value=[],
+        ), patch(
             "src.main.load_memberships",
             return_value=[membership_active,]
         ), patch(
@@ -387,7 +417,7 @@ class CliSubmissionTests(unittest.TestCase):
             "src.main.load_cycles",
             return_value=[TEST_CYCLE],
         ), patch(
-            "src.main.append_row",
+            "src.gymchallenge.submission_service.append_row",
         ) as mock_append_row:
             result = cmd_submission_add(args)
 
@@ -433,6 +463,9 @@ class CliSubmissionTests(unittest.TestCase):
             "src.main.load_list",
             return_value=[],
         ), patch(
+            "src.gymchallenge.submission_service.load_list",
+            return_value=[],
+        ), patch(
             "src.main.load_memberships",
             return_value=[membership_active,]
         ), patch(
@@ -442,10 +475,10 @@ class CliSubmissionTests(unittest.TestCase):
             "src.main.load_cycles",
             return_value=[TEST_CYCLE],
         ), patch(
-            "src.main.load_submissions",
+            "src.gymchallenge.submission_service.load_submissions",
             return_value=[existing_submission],
         ), patch(
-            "src.main.append_row",
+            "src.gymchallenge.submission_service.append_row",
         ) as mock_append_row:
             with self.assertRaisesRegex(ValueError, "already been recorded"):
                 cmd_submission_add(args)
@@ -474,6 +507,9 @@ class CliSubmissionTests(unittest.TestCase):
             "src.main.load_list",
             return_value=[],
         ), patch(
+            "src.gymchallenge.submission_service.load_list",
+            return_value=[],
+        ), patch(
             "src.main.load_memberships",
             return_value=[membership_departed,]
         ), patch(
@@ -483,7 +519,7 @@ class CliSubmissionTests(unittest.TestCase):
             "src.main.load_cycles",
             return_value=[TEST_CYCLE],
         ), patch(
-            "src.main.append_row",
+            "src.gymchallenge.submission_service.append_row",
         ) as mock_append_row:
             with self.assertRaisesRegex(ValueError, "between -3 and 5"):
                 cmd_submission_add(args)

@@ -63,19 +63,19 @@ class UiAlphaRegressionTests(unittest.TestCase):
             "src.ui.routes.participant_routes.get_submit_page_context",
             return_value=context,
         ), patch(
-            "src.gymchallenge.data_paths.data_path",
+            "src.gymchallenge.submission_service.data_path",
             return_value="/tmp/submissions.json",
         ), patch(
-            "src.gymchallenge.storage_json.load_list",
+            "src.gymchallenge.submission_service.load_list",
             return_value=[],
         ), patch(
-            "src.gymchallenge.loaders.load_submissions",
+            "src.gymchallenge.submission_service.load_submissions",
             return_value=[],
         ), patch(
-            "src.gymchallenge.id_ops.new_submission_id",
+            "src.gymchallenge.submission_service.new_submission_id",
             return_value="sub-001",
         ) as mock_new_submission_id, patch(
-            "src.gymchallenge.storage_ops.append_row",
+            "src.gymchallenge.submission_service.append_row",
         ) as mock_append_row:
             response = self.client.post(
                 "/submit",
@@ -144,11 +144,11 @@ class UiAlphaRegressionTests(unittest.TestCase):
             "src.ui.services.submit_ui_service.get_ui_timezone",
             return_value=BERLIN,
         ), patch(
-            "src.gymchallenge.storage_ops.append_row",
+            "src.gymchallenge.submission_service.append_row",
         ) as mock_append_row, patch(
             "src.ui.routes.participant_routes._run_auto_inactive_and_reactivate",
         ) as mock_lifecycle, patch(
-            "src.gymchallenge.storage_json.load_list",
+            "src.gymchallenge.submission_service.load_list",
             return_value=[],
         ), freeze_time(
             fake_now,
@@ -230,11 +230,11 @@ class UiAlphaRegressionTests(unittest.TestCase):
             "src.ui.services.submit_ui_service.get_ui_timezone",
             return_value=BERLIN,
         ), patch(
-            "src.gymchallenge.storage_ops.append_row",
+            "src.gymchallenge.submission_service.append_row",
         ) as mock_append_row, patch(
             "src.ui.routes.participant_routes._run_auto_inactive_and_reactivate",
         ) as mock_lifecycle, patch(
-            "src.gymchallenge.storage_json.load_list",
+            "src.gymchallenge.submission_service.load_list",
             return_value=[],
         ), freeze_time(
             request_now,
@@ -318,11 +318,11 @@ class UiAlphaRegressionTests(unittest.TestCase):
             "src.ui.services.submit_ui_service.get_ui_timezone",
             return_value=BERLIN,
         ), patch(
-            "src.gymchallenge.storage_ops.append_row",
+            "src.gymchallenge.submission_service.append_row",
         ) as mock_append_row, patch(
             "src.ui.routes.participant_routes._run_auto_inactive_and_reactivate",
         ) as mock_lifecycle, patch(
-            "src.gymchallenge.storage_json.load_list",
+            "src.gymchallenge.submission_service.load_list",
             return_value=[],
         ), freeze_time(
             request_now,
@@ -415,14 +415,14 @@ class UiAlphaRegressionTests(unittest.TestCase):
             "src.ui.services.submit_ui_service.get_ui_timezone",
             return_value=BERLIN,
         ), patch(
-            "src.gymchallenge.storage_ops.append_row",
+            "src.gymchallenge.submission_service.append_row",
         ) as mock_append_row, patch(
             "src.ui.routes.participant_routes._run_auto_inactive_and_reactivate",
         ) as mock_lifecycle, patch(
-            "src.gymchallenge.storage_json.load_list",
+            "src.gymchallenge.submission_service.load_list",
             return_value=[],
         ), patch(
-            "src.gymchallenge.loaders.load_submissions",
+            "src.gymchallenge.submission_service.load_submissions",
             return_value=[existing_submission],
         ), freeze_time(
             request_now,
@@ -739,19 +739,19 @@ class UiAlphaRegressionTests(unittest.TestCase):
             "src.ui.routes.participant_routes.get_submit_page_context",
             return_value=context,
         ), patch(
-            "src.gymchallenge.data_paths.data_path",
+            "src.gymchallenge.submission_service.data_path",
             return_value="/tmp/submissions.json",
         ), patch(
-            "src.gymchallenge.storage_json.load_list",
+            "src.gymchallenge.submission_service.load_list",
             return_value=[],
         ), patch(
-            "src.gymchallenge.loaders.load_submissions",
+            "src.gymchallenge.submission_service.load_submissions",
             return_value=[],
         ), patch(
-            "src.gymchallenge.id_ops.new_submission_id",
+            "src.gymchallenge.submission_service.new_submission_id",
             return_value="sub-001",
         ), patch(
-            "src.gymchallenge.storage_ops.append_row",
+            "src.gymchallenge.submission_service.append_row",
         ), patch(
             "src.ui.routes.participant_routes._run_auto_inactive_and_reactivate",
         ):
@@ -842,19 +842,19 @@ class UiAlphaRegressionTests(unittest.TestCase):
             "src.ui.routes.participant_routes.get_submit_page_context",
             return_value=context,
         ), patch(
-            "src.gymchallenge.data_paths.data_path",
+            "src.gymchallenge.submission_service.data_path",
             return_value="/tmp/submissions.json",
         ), patch(
-            "src.gymchallenge.storage_json.load_list",
+            "src.gymchallenge.submission_service.load_list",
             return_value=[],
         ), patch(
-            "src.gymchallenge.loaders.load_submissions",
+            "src.gymchallenge.submission_service.load_submissions",
             return_value=[],
         ), patch(
-            "src.gymchallenge.id_ops.new_submission_id",
+            "src.gymchallenge.submission_service.new_submission_id",
             return_value="sub-001",
         ), patch(
-            "src.gymchallenge.storage_ops.append_row",
+            "src.gymchallenge.submission_service.append_row",
         ), patch(
             "src.ui.routes.participant_routes._run_auto_inactive_and_reactivate",
         ):
@@ -990,14 +990,14 @@ class UiAlphaRegressionTests(unittest.TestCase):
             "src.ui.services.submit_ui_service.get_ui_timezone",
             return_value=BERLIN,
         ), patch(
-            "src.gymchallenge.storage_ops.append_row",
+            "src.gymchallenge.submission_service.append_row",
         ) as mock_append_row, patch(
             "src.ui.routes.participant_routes._run_auto_inactive_and_reactivate",
         ) as mock_lifecycle, patch(
-            "src.gymchallenge.storage_json.load_list",
+            "src.gymchallenge.submission_service.load_list",
             return_value=[],
         ), patch(
-            "src.gymchallenge.loaders.load_submissions",
+            "src.gymchallenge.submission_service.load_submissions",
             return_value=[],
         ), freeze_time(
             request_now,
