@@ -1022,5 +1022,213 @@ class UiAlphaRegressionTests(unittest.TestCase):
                 session.get("_flashes", []),
             )
 
+    def test_leaderboard_report_uses_valid_submissions_only(self) -> None:
+        """Leaderboard reports must use only valid historical submissions."""
+        from datetime import date, datetime
+        from zoneinfo import ZoneInfo
+
+        selected_cycle = Cycle(
+            cycle_id="spring26",
+            name="spring26",
+            start_day=date(2026, 3, 10),
+            end_day=date(2026, 3, 30),
+            created_at=datetime(2026, 3, 10, 19, 00, tzinfo=BERLIN),
+            active=True,
+        )
+
+        membership = Membership(
+            cycle_id="spring26",
+            participant_id="walker-luke-01",
+            active_in_cycle=True,
+            joined_at=datetime(2026, 3, 10, 20, 0, tzinfo=BERLIN),
+            left_at=None,
+            inactive_reason=None,
+            inactive_effective_score_day=None,
+        )
+
+        invalid_submission = Submission(
+            submission_id="s1",
+            cycle_id="spring26",
+            participant_id="walker-luke-01",
+            submitted_at=datetime(2026, 3, 15, 20, 30, tzinfo=BERLIN),
+            points=6,
+            source="ui",
+        )
+
+        valid_submission = Submission(
+            submission_id="s2",
+            cycle_id="spring26",
+            participant_id="walker-luke-01",
+            submitted_at=datetime(2026, 3, 15, 21, 00, tzinfo=BERLIN),
+            points=3,
+            source="ui",
+        )
+
+        future_submission = Submission(
+            submission_id="s3",
+            cycle_id="spring26",
+            participant_id="walker-luke-01",
+            submitted_at=datetime(2026, 3, 16, 21, 30, tzinfo=BERLIN),
+            points=5,
+            source="ui",
+        )
+
+        fake_now = datetime(2026, 3, 16, 21, 0, tzinfo=BERLIN)
+
+        self.app.config["GYM_TIMEZONE"] = "Europe/Berlin"
+
+        with freeze_time(
+            fake_now,
+            "datetime.datetime",
+        ), patch(
+            "src.gymchallenge.data_paths.data_path",
+            return_value="/tmp/mock.json",
+        ), patch(
+            "src.gymchallenge.storage_json.load_list",
+            return_value=[],
+        ), patch(
+            "src.gymchallenge.loaders.load_cycles",
+            return_value=[selected_cycle],
+        ), patch(
+            "src.gymchallenge.loaders.load_memberships",
+            return_value=[membership],
+        ), patch(
+            "src.gymchallenge.loaders.load_membership_events",
+            return_value=[],
+        ), patch(
+            "src.gymchallenge.loaders.load_submissions",
+            return_value=[invalid_submission, valid_submission, future_submission],
+        ), patch(
+            "src.gymchallenge.loaders.load_corrections",
+            return_value=[],
+        ), patch(
+            "src.gymchallenge.display_names.build_display_name_map",
+            return_value={"walker-luke-01": "Luke Walker"},
+        ), patch(
+            "src.gymchallenge.scoring_engine.compute_daily_scores",
+            return_value={},
+        ) as mock_compute_daily_scores, patch(
+            "src.gymchallenge.scoring_engine.build_leaderboard",
+            return_value=[("walker-luke-01", 9)],
+        ) as mock_build_leaderboard:
+            response = self.client.post(
+                "/admin/reports",
+                data={
+                    "cycle_id": "spring26",
+                    "report_type": "leaderboard",
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+
+        mock_compute_daily_scores.assert_called_once()
+        self.assertEqual(
+            mock_compute_daily_scores.call_args.kwargs["submissions"],
+            [valid_submission],
+        )
+
+    def test_lifecycle_processing_uses_valid_submissions_only(self):
+        from src.ui.routes.participant_routes import _run_auto_inactive_and_reactivate
+
+        selected_cycle = Cycle(
+            cycle_id="spring26",
+            name="spring26",
+            start_day=date(2026, 3, 10),
+            end_day=date(2026, 3, 30),
+            created_at=datetime(2026, 3, 10, 19, 00, tzinfo=BERLIN),
+            active=True,
+        )
+
+        membership = Membership(
+            cycle_id="spring26",
+            participant_id="walker-luke-01",
+            active_in_cycle=True,
+            joined_at=datetime(2026, 3, 10, 20, 0, tzinfo=BERLIN),
+            left_at=None,
+            inactive_reason=None,
+            inactive_effective_score_day=None,
+        )
+
+        invalid_submission = Submission(
+            submission_id="s1",
+            cycle_id="spring26",
+            participant_id="walker-luke-01",
+            submitted_at=datetime(2026, 3, 15, 20, 30, tzinfo=BERLIN),
+            points=6,
+            source="ui",
+        )
+
+        valid_submission = Submission(
+            submission_id="s2",
+            cycle_id="spring26",
+            participant_id="walker-luke-01",
+            submitted_at=datetime(2026, 3, 15, 21, 00, tzinfo=BERLIN),
+            points=3,
+            source="ui",
+        )
+
+        future_submission = Submission(
+            submission_id="s3",
+            cycle_id="spring26",
+            participant_id="walker-luke-01",
+            submitted_at=datetime(2026, 3, 16, 21, 30, tzinfo=BERLIN),
+            points=5,
+            source="ui",
+        )
+
+        fake_now = datetime(2026, 3, 16, 21, 0, tzinfo=BERLIN)
+
+        with freeze_time(
+            fake_now,
+            "datetime.datetime",
+        ), patch(
+            "src.gymchallenge.data_paths.data_path",
+            return_value="/tmp/mock.json",
+        ), patch(
+            "src.ui.routes.participant_routes.load_list",
+            return_value=[],
+        ), patch(
+            "src.ui.routes.participant_routes.load_memberships",
+            return_value=[membership],
+        ), patch(
+            "src.ui.routes.participant_routes.load_submissions",
+            return_value=[
+                invalid_submission,
+                valid_submission,
+                future_submission,
+            ],
+        ), patch(
+            "src.ui.routes.participant_routes.load_corrections",
+            return_value=[],
+        ), patch(
+            "src.ui.routes.participant_routes.compute_daily_scores",
+            return_value={},
+        ) as mock_compute_daily_scores, patch(
+            "src.ui.routes.participant_routes.detect_auto_inactive",
+            return_value={},
+        ), patch(
+            "src.ui.routes.participant_routes.detect_auto_reactivate",
+            return_value={},
+        ), patch(
+            "src.ui.routes.participant_routes.save_list",
+        ) as mock_save_list, patch(
+            "src.ui.routes.participant_routes.append_missing_auto_inactive_events",
+        ) as mock_inactive_events, patch(
+            "src.ui.routes.participant_routes.append_missing_auto_reactivate_events",
+        ) as mock_reactivate_events:
+            _run_auto_inactive_and_reactivate(
+                active_cycle=selected_cycle,
+                ui_tz=BERLIN,
+            )
+
+        mock_compute_daily_scores.assert_called_once()
+        self.assertEqual(
+            mock_compute_daily_scores.call_args.kwargs["submissions"],
+            [valid_submission],
+        )
+        mock_save_list.assert_not_called()
+        mock_inactive_events.assert_not_called()
+        mock_reactivate_events.assert_not_called()
+
 if __name__ == "__main__":
     unittest.main()

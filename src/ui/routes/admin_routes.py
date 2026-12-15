@@ -384,6 +384,7 @@ def reports_page():
         )
         from src.gymchallenge.display_names import build_display_name_map
         from src.gymchallenge.scoring_engine import compute_daily_scores, build_leaderboard
+        from src.gymchallenge.submission_ops import filter_valid_submissions
         from src.gymchallenge.scoring_time import score_day_for_timestamp
 
         ui_tz = get_ui_timezone()
@@ -432,9 +433,17 @@ def reports_page():
             }
         )
 
+        valid_submissions = filter_valid_submissions(
+            submissions=submissions,
+            memberships=cycle_memberships,
+            cycle=selected_cycle,
+            as_of=now,
+            tz=ui_tz,
+        )
+
         daily = compute_daily_scores(
             participant_ids=participant_ids,
-            submissions=submissions,
+            submissions=valid_submissions,
             tz=ui_tz,
             cycle_start=selected_cycle.start_day,
             cycle_end=report_to_day,

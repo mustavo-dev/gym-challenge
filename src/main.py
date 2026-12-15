@@ -25,6 +25,7 @@ from src.gymchallenge.display_names import build_display_name_map
 from src.gymchallenge.demo_data_generator import generate_demo_participants, generate_demo_memberships, generate_demo_submissions
 from src.gymchallenge.loaders import load_memberships, load_cycles, load_submissions, load_corrections, load_membership_events
 from src.gymchallenge.submission_service import record_submission
+from src.gymchallenge.submission_ops import filter_valid_submissions
 
 RUNTIME_TZ = get_runtime_timezone()
 RUNTIME_ADMIN_NAME = get_runtime_admin_name()
@@ -272,10 +273,39 @@ def cmd_membership_deactivate(args: argparse.Namespace) -> int:
     print(f"Deactivated membership: cycle={cycle_id} participant={participant_id} effective_day={effective_day.isoformat()}")
     return 0
 
+def _resolve_lifecycle_cycle(
+        cycle_id: str,
+        from_day: date,
+        to_day: date,
+) -> Cycle:
+    cycles = load_cycles(load_list(data_path("cycles.json")))
+
+    cycle = next(
+        (c for c in cycles if c.cycle_id == cycle_id),
+        None,
+    )
+
+    if cycle is None:
+        raise ValueError("Cycle not found")
+
+    if from_day > to_day:
+        raise ValueError("Invalid date range")
+
+    if from_day < cycle.start_day or to_day > cycle.end_day:
+        raise ValueError("Date range outside cycle")
+
+    return cycle
+
 def cmd_system_apply_auto_inactive(args: argparse.Namespace) -> int:
     cycle_id = args.cycle_id.strip()
     from_day = date.fromisoformat(args.from_day)
     to_day = date.fromisoformat(args.to_day)
+
+    cycle = _resolve_lifecycle_cycle(
+        cycle_id=cycle_id,
+        from_day=from_day,
+        to_day=to_day,
+    )
 
     as_of = datetime.now(RUNTIME_TZ)
 
@@ -293,9 +323,17 @@ def cmd_system_apply_auto_inactive(args: argparse.Namespace) -> int:
     cycle_memberships = [m for m in memberships if m.cycle_id == cycle_id]
     participant_ids = sorted({m.participant_id for m in cycle_memberships})
 
+    valid_submissions = filter_valid_submissions(
+        submissions=submissions,
+        memberships=cycle_memberships,
+        cycle=cycle,
+        as_of=as_of,
+        tz=RUNTIME_TZ
+    )
+
     daily = compute_daily_scores(
         participant_ids=participant_ids,
-        submissions=submissions,
+        submissions=valid_submissions,
         tz=RUNTIME_TZ,
         cycle_start=from_day,
         cycle_end=to_day,
@@ -365,6 +403,14 @@ def cmd_system_apply_auto_reactivate(args: argparse.Namespace) -> int:
     from_day = date.fromisoformat(args.from_day)
     to_day = date.fromisoformat(args.to_day)
 
+    cycle = _resolve_lifecycle_cycle(
+        cycle_id=cycle_id,
+        from_day=from_day,
+        to_day=to_day,
+    )
+
+    as_of = datetime.now(RUNTIME_TZ)
+
     memberships_path = data_path("memberships.json")
     events_path = data_path("membership_events.json")
 
@@ -379,9 +425,17 @@ def cmd_system_apply_auto_reactivate(args: argparse.Namespace) -> int:
     cycle_memberships = [m for m in memberships if m.cycle_id == cycle_id]
     participant_ids = sorted({m.participant_id for m in cycle_memberships})
 
+    valid_submissions = filter_valid_submissions(
+        submissions=submissions,
+        memberships=cycle_memberships,
+        cycle=cycle,
+        as_of=as_of,
+        tz=RUNTIME_TZ,
+    )
+
     daily = compute_daily_scores(
         participant_ids=participant_ids,
-        submissions=submissions,
+        submissions=valid_submissions,
         tz=RUNTIME_TZ,
         cycle_start=from_day,
         cycle_end=to_day,

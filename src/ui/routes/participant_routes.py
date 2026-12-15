@@ -8,6 +8,7 @@ from src.gymchallenge.reactivation_ops import detect_auto_reactivate
 from src.gymchallenge.system_event_ops import append_missing_auto_inactive_events, append_missing_auto_reactivate_events
 from src.gymchallenge.storage_json import load_list, save_list
 from src.gymchallenge.loaders import load_memberships, load_submissions, load_corrections
+from src.gymchallenge.submission_ops import filter_valid_submissions
 
 def _run_auto_inactive_and_reactivate(active_cycle, ui_tz) -> None:
     """
@@ -37,9 +38,17 @@ def _run_auto_inactive_and_reactivate(active_cycle, ui_tz) -> None:
     cycle_memberships = [m for m in memberships if m.cycle_id == cycle_id]
     participant_ids = sorted({m.participant_id for m in cycle_memberships})
 
+    valid_submissions = filter_valid_submissions(
+        submissions=submissions,
+        memberships=cycle_memberships,
+        cycle=active_cycle,
+        as_of=as_of,
+        tz=ui_tz
+    )
+
     daily = compute_daily_scores(
         participant_ids=participant_ids,
-        submissions=submissions,
+        submissions=valid_submissions,
         tz=ui_tz,
         cycle_start=from_day,
         cycle_end=to_day,
