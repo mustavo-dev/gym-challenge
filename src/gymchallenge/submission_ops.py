@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
 
 from .models import Cycle, Membership, Submission
@@ -112,3 +112,42 @@ def validate_submission(
         )
 
     return score_day
+
+def filter_valid_submissions(
+        submissions: list[Submission],
+        memberships: list[Membership],
+        cycle: Cycle,
+        as_of: datetime,
+        tz: ZoneInfo,
+) -> list[Submission]:
+
+    if as_of.tzinfo is None or as_of.utcoffset() is None:
+        raise ValueError("as_of must be timezone-aware")
+
+    valid_submissions = []
+
+    for submission in submissions:
+        if submission.submitted_at.tzinfo is None or submission.submitted_at.utcoffset() is None:
+            raise ValueError("submitted_at must be timezone-aware")
+
+    sorted_submissions = sorted(submissions, key=lambda submission: submission.submitted_at.astimezone(timezone.utc))
+
+    for submission in sorted_submissions:
+        if submission.submitted_at.astimezone(timezone.utc) > as_of.astimezone(timezone.utc):
+            continue
+        try:
+            validate_submission(
+                cycle_id=submission.cycle_id,
+                participant_id=submission.participant_id,
+                points=submission.points,
+                submitted_at=submission.submitted_at,
+                memberships=memberships,
+                cycles=[cycle],
+                submissions=valid_submissions,
+                tz=tz,
+            )
+        except SubmissionValidationError:
+            continue
+        valid_submissions.append(submission)
+
+    return valid_submissions
