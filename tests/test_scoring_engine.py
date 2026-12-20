@@ -99,5 +99,48 @@ class TestScoringEngine(unittest.TestCase):
         self.assertEqual(result["p1"][date(2026, 3, 1)].points, 2)
         self.assertTrue(result["p1"][date(2026, 3, 1)].participated)
 
+    def test_pending_score_day_does_not_penalize_missing_submission(self):
+        result = compute_daily_scores(
+            participant_ids=["p1"],
+            submissions=[],
+            tz=BERLIN,
+            cycle_start=date(2026, 3, 1),
+            cycle_end=date(2026, 3, 2),
+            missing_points=-3,
+            pending_score_day=date(2026, 3, 2),
+        )
+
+        self.assertEqual(result["p1"][date(2026, 3, 1)].points, -3)
+        self.assertFalse(result["p1"][date(2026, 3, 1)].participated)
+        self.assertEqual(result["p1"][date(2026, 3, 2)].points, 0)
+        self.assertFalse(result["p1"][date(2026, 3, 2)].participated)
+
+    def test_pending_score_day_counts_valid_submission(self):
+        submissions = [
+            Submission(
+                submission_id="s1",
+                cycle_id="c1",
+                participant_id="p1",
+                submitted_at=datetime(2026, 3, 2, 21, 00, tzinfo=BERLIN),
+                points=5,
+                source="ui",
+            ),
+        ]
+
+        result = compute_daily_scores(
+            participant_ids=["p1"],
+            submissions=submissions,
+            tz=BERLIN,
+            cycle_start=date(2026, 3, 1),
+            cycle_end=date(2026, 3, 2),
+            missing_points=-3,
+            pending_score_day=date(2026, 3, 2),
+        )
+
+        self.assertEqual(result["p1"][date(2026, 3, 1)].points, -3)
+        self.assertFalse(result["p1"][date(2026, 3, 1)].participated)
+        self.assertEqual(result["p1"][date(2026, 3, 2)].points, 5)
+        self.assertTrue(result["p1"][date(2026, 3, 2)].participated)
+
 if __name__ == "__main__":
     unittest.main()

@@ -37,7 +37,14 @@ def parse_date(s: str) -> date:
 def cmd_report(args: argparse.Namespace) -> int:
     from_day = parse_date(args.from_day)
     to_day = parse_date(args.to_day)
+    cycle_id = args.cycle_id.strip()
     include_inactive = args.include_inactive
+
+    cycle = _resolve_cycle_for_date_range(
+        cycle_id=cycle_id,
+        from_day=from_day,
+        to_day=to_day,
+    )
 
     memberships = load_memberships(load_list(data_path("memberships.json")))
     membership_events = load_membership_events(load_list(data_path("membership_events.json")))
@@ -273,7 +280,7 @@ def cmd_membership_deactivate(args: argparse.Namespace) -> int:
     print(f"Deactivated membership: cycle={cycle_id} participant={participant_id} effective_day={effective_day.isoformat()}")
     return 0
 
-def _resolve_lifecycle_cycle(
+def _resolve_cycle_for_date_range(
         cycle_id: str,
         from_day: date,
         to_day: date,
@@ -301,7 +308,7 @@ def cmd_system_apply_auto_inactive(args: argparse.Namespace) -> int:
     from_day = date.fromisoformat(args.from_day)
     to_day = date.fromisoformat(args.to_day)
 
-    cycle = _resolve_lifecycle_cycle(
+    cycle = _resolve_cycle_for_date_range(
         cycle_id=cycle_id,
         from_day=from_day,
         to_day=to_day,
@@ -403,7 +410,7 @@ def cmd_system_apply_auto_reactivate(args: argparse.Namespace) -> int:
     from_day = date.fromisoformat(args.from_day)
     to_day = date.fromisoformat(args.to_day)
 
-    cycle = _resolve_lifecycle_cycle(
+    cycle = _resolve_cycle_for_date_range(
         cycle_id=cycle_id,
         from_day=from_day,
         to_day=to_day,
@@ -735,6 +742,7 @@ def build_parser() -> argparse.ArgumentParser:
     report = sub.add_parser("report", help="Generate leaderboard report")
     report.add_argument("--from", dest="from_day", required=True)
     report.add_argument("--to", dest="to_day", required=True)
+    report.add_argument("--cycle-id", required=True)
     report.add_argument("--include-inactive", action="store_true")
 
     report.set_defaults(func=cmd_report)

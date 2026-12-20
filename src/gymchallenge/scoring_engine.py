@@ -32,6 +32,7 @@ def compute_daily_scores(
     cycle_end: date,
     missing_points: int,
     corrections: List[Correction] | None = None,
+    pending_score_day: date | None = None,
 ) -> Dict[str, Dict[date, DailyScore]]:
     """
     Return:
@@ -45,12 +46,15 @@ def compute_daily_scores(
     # 1) Build list of score days for the cycle
     score_days = _date_range(cycle_start, cycle_end)
 
-    # 2) Initialize result grid: everyone starts with missing_points each day
+    # 2) Initialize result grid: pending score days initialize with zero points
     result: Dict[str, Dict[date, DailyScore]] = {}
     for pid in participant_ids:
         result[pid] = {}
         for d in score_days:
-            result[pid][d] = DailyScore(points=missing_points, participated=False)
+            if d == pending_score_day:
+                result[pid][d] = DailyScore(points=0, participated=False)
+            else:
+                result[pid][d] = DailyScore(points=missing_points, participated=False)
 
     # 3) Overlay valid submissions onto the grid
     # Sort submissions by submitted_at ascending so earliest appear first.
