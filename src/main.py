@@ -1,14 +1,12 @@
 from __future__ import annotations
 
 import argparse
-import csv
 
 from datetime import date, datetime
-from typing import Any
-from src.gymchallenge.runtime_config import get_runtime_timezone, get_runtime_admin_name
 
+from src.gymchallenge.runtime_config import get_runtime_timezone, get_runtime_admin_name
 from src.gymchallenge.models import Submission, Correction, Membership, MembershipEvent, Cycle
-from src.gymchallenge.scoring_engine import compute_daily_scores, build_leaderboard, detect_auto_inactive, apply_auto_inactive, reactivate_member
+from src.gymchallenge.scoring_engine import compute_daily_scores, detect_auto_inactive, apply_auto_inactive, reactivate_member
 from src.gymchallenge.storage_json import load_list, save_list
 from src.gymchallenge.data_paths import data_path, exports_path
 from src.gymchallenge.participant_ops import generate_participant_id
@@ -21,11 +19,14 @@ from src.gymchallenge.reactivation_ops import detect_auto_reactivate
 from src.gymchallenge.cycle_ops import build_cycle_id, build_cycle_name, has_cycle_id
 from src.gymchallenge.cycle_timeline import cycle_status, cycle_overlaps_existing, cycle_window_start, cycle_window_end
 from src.gymchallenge.cycle_store import find_cycle_row
-from src.gymchallenge.display_names import build_display_name_map
 from src.gymchallenge.demo_data_generator import generate_demo_participants, generate_demo_memberships, generate_demo_submissions
 from src.gymchallenge.loaders import load_memberships, load_cycles, load_submissions, load_corrections, load_membership_events
 from src.gymchallenge.submission_service import record_submission
 from src.gymchallenge.submission_ops import filter_valid_submissions
+from src.gymchallenge.report_service import(
+    generate_cycle_report,
+    render_report_csv,
+)
 
 RUNTIME_TZ = get_runtime_timezone()
 RUNTIME_ADMIN_NAME = get_runtime_admin_name()
@@ -35,48 +36,20 @@ def parse_date(s: str) -> date:
 
 
 def cmd_report(args: argparse.Namespace) -> int:
-    from_day = parse_date(args.from_day)
-    to_day = parse_date(args.to_day)
     cycle_id = args.cycle_id.strip()
     include_inactive = args.include_inactive
 
-    cycle = _resolve_cycle_for_date_range(
+    result = generate_cycle_report(
         cycle_id=cycle_id,
-        from_day=from_day,
-        to_day=to_day,
-    )
-
-    memberships = load_memberships(load_list(data_path("memberships.json")))
-    membership_events = load_membership_events(load_list(data_path("membership_events.json")))
-    submissions = load_submissions(load_list(data_path("submissions.json")))
-    corrections = load_corrections(load_list(data_path("corrections.json")))
-    participant_rows = load_list(data_path("participants.json"))
-    display_name_map = build_display_name_map(participant_rows)
-
-    participant_ids = sorted({m.participant_id for m in memberships})
-
-    cycle_start = from_day
-    cycle_end = to_day
-
-    daily = compute_daily_scores(
-        participant_ids=participant_ids,
-        submissions=submissions,
+        as_of=datetime.now(RUNTIME_TZ),
         tz=RUNTIME_TZ,
-        cycle_start=cycle_start,
-        cycle_end=cycle_end,
-        missing_points=-3,
-        corrections=corrections,
-    )
-
-    leaderboard = build_leaderboard(
-        memberships=memberships,
-        membership_events=membership_events,
-        tz=RUNTIME_TZ,
-        daily=daily,
-        from_day=from_day,
-        to_day=to_day,
         include_inactive=include_inactive,
     )
+
+    from_day = result.period.start_day
+    to_day = result.period.end_day
+    leaderboard = result.leaderboard
+    display_name_map = result.display_name_map
 
     print(f"\nLeaderboard {from_day.isoformat()}..{to_day.isoformat()} (include_inactive={include_inactive})")
 
@@ -84,16 +57,11 @@ def cmd_report(args: argparse.Namespace) -> int:
         display_name = display_name_map.get(pid, pid)
         print(f"{rank:>2}. {display_name}: {total}")
 
-    out_name = f"leaderboard_{from_day.isoformat()}_{to_day.isoformat()}.csv"
+    out_name = f"leaderboard_{result.cycle_id}.csv"
     out_path = exports_path(out_name)
 
     with open(out_path, "w", newline="", encoding="utf-8") as f:
-        writer = csv.writer(f)
-        writer.writerow(["rank", "participant_id", "display_name", "total_points"])
-
-        for rank, (pid, total) in enumerate(leaderboard, start=1):
-            display_name = display_name_map.get(pid, pid)
-            writer.writerow([rank, pid, display_name, total])
+        f.write(render_report_csv(result))
 
     print(f"\nCSV export written to: {out_path}")
     return 0
@@ -740,8 +708,6 @@ def build_parser() -> argparse.ArgumentParser:
     p_add.set_defaults(func=cmd_participant_add)
 
     report = sub.add_parser("report", help="Generate leaderboard report")
-    report.add_argument("--from", dest="from_day", required=True)
-    report.add_argument("--to", dest="to_day", required=True)
     report.add_argument("--cycle-id", required=True)
     report.add_argument("--include-inactive", action="store_true")
 

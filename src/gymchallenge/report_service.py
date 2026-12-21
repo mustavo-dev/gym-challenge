@@ -1,14 +1,28 @@
 from __future__ import annotations
 
+import csv
+
+from io import StringIO
+
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from .models import Cycle
 from .cycle_timeline import cycle_status
+from .display_names import build_display_name_map
 from .scoring_time import score_day_for_timestamp
 from .scoring_engine import compute_daily_scores, build_leaderboard
 from .submission_ops import filter_valid_submissions
+from .data_paths import data_path
+from .storage_json import load_list
+from .loaders import(
+    load_cycles,
+    load_memberships,
+    load_membership_events,
+    load_submissions,
+    load_corrections,
+)
 
 @dataclass(frozen=True)
 class ReportPeriod:
@@ -21,6 +35,7 @@ class ReportResult:
     cycle_id: str
     period: ReportPeriod
     leaderboard: list[tuple[str, int]]
+    display_name_map: dict[str, str]
 
 def resolve_report_period(
         cycle: Cycle,
@@ -158,4 +173,55 @@ def build_cycle_report(
         cycle_id=cycle.cycle_id,
         period=period,
         leaderboard=leaderboard,
+        display_name_map=build_display_name_map(participant_rows)
     )
+
+def generate_cycle_report(
+        *,
+        cycle_id: str,
+        as_of: datetime,
+        tz: ZoneInfo,
+        include_inactive: bool = False,
+) -> ReportResult:
+    cycles = load_cycles(load_list(data_path("cycles.json")))
+    memberships = load_memberships(load_list(data_path("memberships.json")))
+    membership_events = load_membership_events(load_list(data_path("membership_events.json")))
+    submissions = load_submissions(load_list(data_path("submissions.json")))
+    corrections = load_corrections(load_list(data_path("corrections.json")))
+    participant_rows = load_list(data_path("participants.json"))
+
+    return build_cycle_report(
+        cycle_id=cycle_id,
+        cycles=cycles,
+        memberships=memberships,
+        membership_events=membership_events,
+        submissions=submissions,
+        corrections=corrections,
+        participant_rows=participant_rows,
+        as_of=as_of,
+        tz=tz,
+        include_inactive=include_inactive,
+    )
+
+def render_report_csv(report: ReportResult) -> str:
+    output = StringIO()
+    writer = csv.writer(output)
+
+    writer.writerow([
+        "Rank",
+        "Participant ID",
+        "Display Name",
+        "Total Points",
+    ])
+
+    for rank, (participant_id, total_points) in enumerate(report.leaderboard, start=1):
+        display_name = report.display_name_map.get(participant_id, participant_id)
+
+        writer.writerow([
+            rank,
+            participant_id,
+            display_name,
+            total_points,
+        ])
+
+    return output.getvalue()

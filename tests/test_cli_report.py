@@ -1,23 +1,15 @@
 import unittest
 
 from types import SimpleNamespace
+from tests.helpers import freeze_time
 from unittest.mock import patch, mock_open
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from src.main import build_parser, cmd_report
-from src.gymchallenge.models import Cycle
+from src.gymchallenge.report_service import ReportPeriod, ReportResult
 
 BERLIN = ZoneInfo("Europe/Berlin")
-
-TEST_CYCLE = Cycle(
-     cycle_id="spring26",
-     name="spring26",
-     start_day=date(2026, 3, 1),
-     end_day=date(2026, 3, 31),
-     created_at=datetime(2026, 3, 1, 19, 00, tzinfo=BERLIN),
-     active=True,
-)
 
 class CLIReportTests(unittest.TestCase):
     def test_report_requires_cycle_id(self):
@@ -26,8 +18,6 @@ class CLIReportTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             parser.parse_args([
                 "report",
-                "--from", "2026-03-01",
-                "--to", "2026-03-07",
             ])
 
     def test_report_accepts_cycle_id(self):
@@ -35,8 +25,6 @@ class CLIReportTests(unittest.TestCase):
 
         args = parser.parse_args([
             "report",
-            "--from", "2026-03-01",
-            "--to", "2026-03-07",
             "--cycle-id", "spring26",
         ])
 
@@ -45,17 +33,13 @@ class CLIReportTests(unittest.TestCase):
     def test_report_rejects_nonexistent_cycle(self):
         args = SimpleNamespace(
             cycle_id="c99",
-            from_day="2026-03-01",
-            to_day="2026-03-07",
             include_inactive=False,
         )
 
         with patch (
-                "src.main.load_list",
-                return_value=[],
-            ), patch(
-                "src.main.data_path",
-                return_value="test.json",
+                "src.main.generate_cycle_report",
+                autospec=True,
+                side_effect=ValueError("Cycle not found"),
             ), patch(
                 "src.main.exports_path",
                 return_value="test.csv",
@@ -66,83 +50,71 @@ class CLIReportTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Cycle not found"):
                     cmd_report(args)
 
-    def test_report_rejects_range_before_cycle_start(self):
-        args = SimpleNamespace(
-            cycle_id="spring26",
-            from_day="2026-02-28",
-            to_day="2026-03-07",
-            include_inactive=False,
+    def test_report_rejects_date_range_arguments(self):
+        parser = build_parser()
+
+        with self.assertRaises(SystemExit):
+              parser.parse_args([
+                   "report",
+                   "--cycle-id", "spring26",
+                   "--from", "2026-03-01",
+              ])
+
+        with self.assertRaises(SystemExit):
+             parser.parse_args([
+                  "report",
+                  "--cycle-id", "spring26",
+                  "--to", "2026-03-07",
+             ])
+
+    def test_report_delegates_to_shared_service(self):
+        expected_result = ReportResult(
+           cycle_id="spring26",
+           period=ReportPeriod(
+               start_day=date(2026, 3, 1),
+               end_day=date(2026, 3, 2),
+               last_completed_day=date(2026, 3, 1)),
+           leaderboard=[("p1", 2)],
+           display_name_map={"p1": "Walker, Luke"},
         )
 
-        with patch (
-                "src.main.load_list",
-                return_value=[],
-            ), patch(
-                "src.main.data_path",
-                return_value="test.json",
-            ), patch(
-                "src.main.exports_path",
-                return_value="test.csv",
-            ), patch(
-                "builtins.open",
-                new_callable=mock_open,
-            ), patch(
-                 "src.main.load_cycles",
-                 return_value=[TEST_CYCLE]
-            ):
-                with self.assertRaisesRegex(ValueError, "Date range outside cycle"):
-                    cmd_report(args)
-
-    def test_report_rejects_range_before_after_cycle_end(self):
+        as_of = datetime(2026, 3, 2, 22, 00, tzinfo=BERLIN)
         args = SimpleNamespace(
-            cycle_id="spring26",
-            from_day="2026-03-25",
-            to_day="2026-04-01",
-            include_inactive=False,
+             cycle_id="spring26",
+             include_inactive=True,
         )
 
-        with patch (
-                "src.main.load_list",
-                return_value=[],
-            ), patch(
-                "src.main.data_path",
-                return_value="test.json",
-            ), patch(
-                "src.main.exports_path",
-                return_value="test.csv",
-            ), patch(
-                "builtins.open",
-                new_callable=mock_open,
-            ), patch(
-                 "src.main.load_cycles",
-                 return_value=[TEST_CYCLE]
-            ):
-                with self.assertRaisesRegex(ValueError, "Date range outside cycle"):
-                    cmd_report(args)
+        with freeze_time(as_of, "src.main.datetime"), patch(
+             "src.main.RUNTIME_TZ",
+             new=BERLIN,
+        ), patch(
+             "src.main.generate_cycle_report",
+             autospec=True,
+             return_value=expected_result,
+        ) as mock_generate, patch(
+             "src.main.exports_path",
+             return_value="test.csv",
+        ) as mock_exports_path, patch(
+             "builtins.open",
+             new_callable=mock_open,
+        ) as mock_file:
+             result = cmd_report(args=args)
 
-    def test_report_rejects_reversed_date_range(self):
-        args = SimpleNamespace(
-            cycle_id="spring26",
-            from_day="2026-03-07",
-            to_day="2026-03-01",
-            include_inactive=False,
+        mock_generate.assert_called_once_with(
+             cycle_id="spring26",
+             as_of=as_of,
+             tz=BERLIN,
+             include_inactive=True,
         )
-
-        with patch (
-                "src.main.load_list",
-                return_value=[],
-            ), patch(
-                "src.main.data_path",
-                return_value="test.json",
-            ), patch(
-                "src.main.exports_path",
-                return_value="test.csv",
-            ), patch(
-                "builtins.open",
-                new_callable=mock_open,
-            ), patch(
-                 "src.main.load_cycles",
-                 return_value=[TEST_CYCLE]
-            ):
-                with self.assertRaisesRegex(ValueError, "Invalid date range"):
-                    cmd_report(args)
+        self.assertEqual(result, 0)
+        mock_exports_path.assert_called_once_with("leaderboard_spring26.csv")
+        mock_file.assert_called_once_with(
+             "test.csv",
+             "w",
+             newline="",
+             encoding="utf-8",
+        )
+        mock_file.return_value.write.assert_called_once_with(
+             "Rank,Participant ID,Display Name,Total Points\r\n"
+             '1,p1,"Walker, Luke",2\r\n'
+        )

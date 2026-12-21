@@ -2,10 +2,18 @@ import unittest
 
 from dataclasses import replace
 from datetime import date, datetime
+from unittest.mock import call, patch
 from zoneinfo import ZoneInfo
 
 from src.gymchallenge.models import Correction, Cycle, Membership, Submission
-from src.gymchallenge.report_service import resolve_report_period, build_cycle_report
+from src.gymchallenge.report_service import(
+    build_cycle_report,
+    generate_cycle_report,
+    render_report_csv,
+    ReportPeriod,
+    ReportResult,
+    resolve_report_period,
+)
 
 BERLIN = ZoneInfo("Europe/Berlin")
 
@@ -759,3 +767,138 @@ class ReportServiceTests(unittest.TestCase):
             result.leaderboard,
             [("p1", 2), ("p2", -6)],
         )
+
+    def test_generate_cycle_report_delegates_to_build_cycle_report(self):
+        as_of = datetime(2026, 3, 2, 22, 00, tzinfo=BERLIN)
+        expected_result = object()
+
+        with patch(
+            "src.gymchallenge.report_service.data_path",
+            side_effect=lambda name: name,
+        ), patch(
+            "src.gymchallenge.report_service.load_list",
+            return_value=[],
+        ) as mock_load_list, patch(
+            "src.gymchallenge.report_service.build_cycle_report",
+            return_value=expected_result,
+        ) as mock_build:
+            result = generate_cycle_report(
+                cycle_id="spring26",
+                as_of=as_of,
+                tz=BERLIN,
+                include_inactive=True,
+            )
+
+        mock_build.assert_called_once_with(
+            cycle_id="spring26",
+            cycles=[],
+            memberships=[],
+            membership_events=[],
+            submissions=[],
+            corrections=[],
+            participant_rows=[],
+            as_of=as_of,
+            tz=BERLIN,
+            include_inactive=True,
+        )
+        self.assertIs(result, expected_result)
+        self.assertCountEqual(mock_load_list.call_args_list,(
+            call("cycles.json"),
+            call("memberships.json"),
+            call("membership_events.json"),
+            call("submissions.json"),
+            call("corrections.json"),
+            call("participants.json"),
+        ))
+
+    def test_generate_cycle_report_builds_leaderboard_from_stored_data(self):
+        as_of = datetime(2026, 3, 2, 22, 00, tzinfo=BERLIN)
+        cycle_rows = [
+            {
+                "cycle_id": "spring26",
+                "name": "spring26",
+                "start_day": "2026-03-01",
+                "end_day": "2026-03-31",
+                "created_at": "2026-03-01T19:00:00+01:00",
+                "active": True,
+            }
+        ]
+        membership_rows = [
+            {
+                "cycle_id": "spring26",
+                "participant_id": "p1",
+                "joined_at": "2026-03-01T19:00:00+01:00",
+                "active_in_cycle": True,
+                "left_at": None,
+                "inactive_reason": None,
+                "inactive_effective_score_day": None,
+            }
+        ]
+        submission_rows = [
+            {
+                "submission_id": "s1",
+                "cycle_id": "spring26",
+                "participant_id": "p1",
+                "submitted_at": "2026-03-02T21:00:00+01:00",
+                "points": 5,
+                "source": "ui",
+            }
+        ]
+        participant_rows = [
+            {
+                "participant_id": "p1",
+                "first_name": "Luke",
+                "last_name": "Walker",
+                "created_at": "2026-03-01T18:00:00+01:00",
+                "active": True,
+                "archived": False,
+            }
+        ]
+        stored_data = {
+            "cycles.json": cycle_rows,
+            "memberships.json": membership_rows,
+            "membership_events.json": [],
+            "submissions.json": submission_rows,
+            "corrections.json": [],
+            "participants.json": participant_rows,
+        }
+
+        with patch(
+            "src.gymchallenge.report_service.data_path",
+            side_effect=lambda name: name,
+        ), patch(
+            "src.gymchallenge.report_service.load_list",
+            side_effect=lambda path: stored_data[path],
+        ):
+            result = generate_cycle_report(
+                cycle_id="spring26",
+                as_of=as_of,
+                tz=BERLIN,
+                include_inactive=False,
+            )
+
+        self.assertEqual(result.cycle_id, "spring26")
+        self.assertEqual(result.period.start_day, date(2026, 3, 1))
+        self.assertEqual(result.period.end_day, date(2026, 3, 2))
+        self.assertEqual(result.period.last_completed_day, date(2026, 3, 1))
+        self.assertEqual(result.leaderboard, [("p1",2)])
+        self.assertEqual(result.display_name_map, {"p1": "Walker, Luke"})
+
+    def test_render_report_csv_formats_leaderboard(self):
+        report = ReportResult(
+            cycle_id="spring26",
+            period=ReportPeriod(
+               start_day=date(2026, 3, 1),
+               end_day=date(2026, 3, 2),
+               last_completed_day=date(2026, 3, 1)),
+            leaderboard=[("p1", 2), ("p2", -3)],
+            display_name_map={"p1": "Walker, Luke", "p2": "Smith, Jane"},
+        )
+        expected_csv = (
+            'Rank,Participant ID,Display Name,Total Points\r\n'
+            '1,p1,"Walker, Luke",2\r\n'
+            '2,p2,"Smith, Jane",-3\r\n'
+        )
+        result = render_report_csv(report)
+
+        self.assertEqual(result, expected_csv)
