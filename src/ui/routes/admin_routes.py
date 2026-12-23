@@ -368,120 +368,30 @@ def reports_page():
             flash("Unsupported report type.", "error")
             return redirect(url_for("admin.reports_page"))
 
-        import csv
-        from io import StringIO
-        from datetime import datetime, timedelta
+        from datetime import datetime
         from flask import Response
 
-        from src.gymchallenge.data_paths import data_path
-        from src.gymchallenge.storage_json import load_list
-        from src.gymchallenge.loaders import (
-            load_cycles,
-            load_memberships,
-            load_submissions,
-            load_corrections,
-            load_membership_events,
+        from src.gymchallenge.report_service import(
+            generate_cycle_report,
+            render_report_csv,
         )
-        from src.gymchallenge.display_names import build_display_name_map
-        from src.gymchallenge.scoring_engine import compute_daily_scores, build_leaderboard
-        from src.gymchallenge.submission_ops import filter_valid_submissions
-        from src.gymchallenge.scoring_time import score_day_for_timestamp
 
         ui_tz = get_ui_timezone()
 
-        cycle_rows = load_list(data_path("cycles.json"))
-        membership_rows = load_list(data_path("memberships.json"))
-        membership_event_rows = load_list(data_path("membership_events.json"))
-        submission_rows = load_list(data_path("submissions.json"))
-        correction_rows = load_list(data_path("corrections.json"))
-        participant_rows = load_list(data_path("participants.json"))
-
-        cycles = load_cycles(cycle_rows)
-        memberships = load_memberships(membership_rows)
-        membership_events = load_membership_events(membership_event_rows)
-        submissions = load_submissions(submission_rows)
-        corrections = load_corrections(correction_rows)
-
-        selected_cycle = next((c for c in cycles if c.cycle_id == cycle_id), None)
-        if selected_cycle is None:
-            flash("Selected cycle was not found.", "error")
+        try:
+            result = generate_cycle_report(
+                cycle_id=cycle_id,
+                as_of=datetime.now(ui_tz),
+                tz=ui_tz,
+                include_inactive=include_inactive,
+            )
+        except ValueError as exc:
+            flash(str(exc), "error")
             return redirect(url_for("admin.reports_page"))
 
-        display_name_map = build_display_name_map(participant_rows)
-        archived_participant_ids = {
-            row["participant_id"]
-            for row in participant_rows
-            if row.get("archived", False)
-        }
+        csv_data = render_report_csv(result)
 
-        report_to_day = selected_cycle.end_day
-        now = datetime.now(ui_tz)
-
-        if selected_cycle.start_day <= now.date() <= selected_cycle.end_day:
-            current_score_day = score_day_for_timestamp(now, ui_tz)
-            if current_score_day is None:
-                current_score_day = now.date() - timedelta(days=1)
-
-            report_to_day = min(selected_cycle.end_day, current_score_day)
-
-        cycle_memberships = [m for m in memberships if m.cycle_id == cycle_id]
-        participant_ids = sorted(
-            {
-                m.participant_id
-                for m in cycle_memberships
-                if m.participant_id not in archived_participant_ids
-            }
-        )
-
-        valid_submissions = filter_valid_submissions(
-            submissions=submissions,
-            memberships=cycle_memberships,
-            cycle=selected_cycle,
-            as_of=now,
-            tz=ui_tz,
-        )
-
-        daily = compute_daily_scores(
-            participant_ids=participant_ids,
-            submissions=valid_submissions,
-            tz=ui_tz,
-            cycle_start=selected_cycle.start_day,
-            cycle_end=report_to_day,
-            missing_points=-3,
-            corrections=corrections,
-        )
-
-        leaderboard = build_leaderboard(
-            memberships=cycle_memberships,
-            membership_events=[e for e in membership_events if e.cycle_id == cycle_id],
-            tz=ui_tz,
-            daily=daily,
-            from_day=selected_cycle.start_day,
-            to_day=report_to_day,
-            include_inactive=include_inactive,
-        )
-
-        output = StringIO()
-        writer = csv.writer(output)
-        writer.writerow(["rank", "display_name", "total_points"])
-
-        visible_leaderboard = [
-            (participant_id, total_points)
-            for participant_id, total_points in leaderboard
-            if participant_id not in archived_participant_ids
-        ]
-
-        for rank, (participant_id, total_points) in enumerate(visible_leaderboard, start=1):
-            writer.writerow(
-                [
-                    rank,
-                    display_name_map.get(participant_id, participant_id),
-                    total_points,
-                ]
-            )
-
-        csv_data = output.getvalue()
-        filename = f"leaderboard_{cycle_id}.csv"
+        filename = f"leaderboard_{result.cycle_id}.csv"
 
         return Response(
             csv_data,

@@ -3,10 +3,13 @@
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
+from dataclasses import replace
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from src.gymchallenge.models import Cycle, Membership, Submission
+from src.gymchallenge.report_service import ReportPeriod, ReportResult
+from src.gymchallenge.scoring_engine import compute_daily_scores
 from src.ui.app import create_app
 
 from tests.helpers import freeze_time
@@ -478,152 +481,22 @@ class UiAlphaRegressionTests(unittest.TestCase):
         mock_new_correction_id.assert_not_called()
         mock_append_row.assert_not_called()
 
-    def test_leaderboard_report_exports_display_name_only(self) -> None:
-        """Leaderboard CSV should exclude participant_id and show display name only."""
+    def test_leaderboard_report_exports_standard_csv(self) -> None:
+        """Leaderboard CSV should use the standard four-column format"""
         from datetime import date
 
-        selected_cycle = SimpleNamespace(
+        expected_result = ReportResult(
             cycle_id="spring26",
-            start_day=date(2026, 3, 10),
-            end_day=date(2026, 3, 30),
-        )
-        membership = SimpleNamespace(
-            cycle_id="spring26",
-            participant_id="walker-luke-01",
-        )
-
-        with patch(
-            "src.gymchallenge.data_paths.data_path",
-            return_value="/tmp/mock.json",
-        ), patch(
-            "src.gymchallenge.storage_json.load_list",
-            return_value=[],
-        ), patch(
-            "src.gymchallenge.loaders.load_cycles",
-            return_value=[selected_cycle],
-        ), patch(
-            "src.gymchallenge.loaders.load_memberships",
-            return_value=[membership],
-        ), patch(
-            "src.gymchallenge.loaders.load_membership_events",
-            return_value=[],
-        ), patch(
-            "src.gymchallenge.loaders.load_submissions",
-            return_value=[],
-        ), patch(
-            "src.gymchallenge.loaders.load_corrections",
-            return_value=[],
-        ), patch(
-            "src.gymchallenge.display_names.build_display_name_map",
-            return_value={"walker-luke-01": "Luke Walker"},
-        ), patch(
-            "src.gymchallenge.scoring_engine.compute_daily_scores",
-            return_value={},
-        ), patch(
-            "src.gymchallenge.scoring_engine.build_leaderboard",
-            return_value=[("walker-luke-01", 9)],
-        ):
-            response = self.client.post(
-                "/admin/reports",
-                data={
-                    "cycle_id": "spring26",
-                    "report_type": "leaderboard",
-                },
-            )
-
-        self.assertEqual(response.status_code, 200)
-        csv_text = response.data.decode("utf-8")
-        header = csv_text.splitlines()[0]
-        self.assertEqual(header, "rank,display_name,total_points")
-        self.assertNotIn("walker-luke-01", csv_text)
-
-    def test_leaderboard_report_excludes_archived_participants(self) -> None:
-        """Leaderboard CSV should exclude archived participants."""
-        from datetime import date
-
-        selected_cycle = SimpleNamespace(
-            cycle_id="spring26",
-            start_day=date(2026, 3, 10),
-            end_day=date(2026, 3, 30),
-        )
-        membership = SimpleNamespace(
-            cycle_id="spring26",
-            participant_id="walker-luke-01",
+            period=ReportPeriod(
+                start_day=date(2026, 3, 10),
+                end_day=date(2026, 3, 16),
+                last_completed_day=date(2026, 3, 15),
+            ),
+            leaderboard=[("walker-luke-01", 9)],
+            display_name_map={"walker-luke-01": "Walker, Luke"},
         )
 
-        with patch(
-            "src.gymchallenge.data_paths.data_path",
-            return_value="/tmp/mock.json",
-        ), patch(
-            "src.gymchallenge.storage_json.load_list",
-            side_effect=[
-                [],  # cycles.json
-                [],  # memberships.json
-                [],  # membership_events.json
-                [],  # submissions.json
-                [],  # corrections.json
-                [
-                    {
-                        "participant_id": "walker-luke-01",
-                        "first_name": "Luke",
-                        "last_name": "Walker",
-                        "archived": True,
-                    }
-                ],  # participants.json
-            ],
-        ), patch(
-            "src.gymchallenge.loaders.load_cycles",
-            return_value=[selected_cycle],
-        ), patch(
-            "src.gymchallenge.loaders.load_memberships",
-            return_value=[membership],
-        ), patch(
-            "src.gymchallenge.loaders.load_membership_events",
-            return_value=[],
-        ), patch(
-            "src.gymchallenge.loaders.load_submissions",
-            return_value=[],
-        ), patch(
-            "src.gymchallenge.loaders.load_corrections",
-            return_value=[],
-        ), patch(
-            "src.gymchallenge.display_names.build_display_name_map",
-            return_value={"walker-luke-01": "Luke Walker"},
-        ), patch(
-            "src.gymchallenge.scoring_engine.compute_daily_scores",
-            return_value={},
-        ), patch(
-            "src.gymchallenge.scoring_engine.build_leaderboard",
-            return_value=[("walker-luke-01", 9)],
-        ):
-            response = self.client.post(
-                "/admin/reports",
-                data={
-                    "cycle_id": "spring26",
-                    "report_type": "leaderboard",
-                },
-            )
-
-        self.assertEqual(response.status_code, 200)
-        csv_text = response.data.decode("utf-8")
-        self.assertEqual(csv_text.splitlines(), ["rank,display_name,total_points"])
-
-    def test_active_cycle_report_uses_elapsed_days_only(self) -> None:
-        """Active-cycle leaderboard reports should stop at the current score day."""
-        from datetime import date, datetime
-        from zoneinfo import ZoneInfo
-
-        selected_cycle = SimpleNamespace(
-            cycle_id="spring26",
-            start_day=date(2026, 3, 10),
-            end_day=date(2026, 3, 30),
-        )
-        membership = SimpleNamespace(
-            cycle_id="spring26",
-            participant_id="walker-luke-01",
-        )
-
-        fake_now = datetime(2026, 3, 16, 21, 0, tzinfo=ZoneInfo("Europe/Berlin"))
+        fake_now = datetime(2026, 3, 16, 22, 00, tzinfo=BERLIN)
 
         self.app.config["GYM_TIMEZONE"] = "Europe/Berlin"
 
@@ -631,36 +504,101 @@ class UiAlphaRegressionTests(unittest.TestCase):
             fake_now,
             "datetime.datetime",
         ), patch(
-            "src.gymchallenge.data_paths.data_path",
-            return_value="/tmp/mock.json",
-        ), patch(
-            "src.gymchallenge.storage_json.load_list",
+            "src.ui.routes.admin_routes.get_cycles_for_list",
             return_value=[],
         ), patch(
-            "src.gymchallenge.loaders.load_cycles",
-            return_value=[selected_cycle],
-        ), patch(
-            "src.gymchallenge.loaders.load_memberships",
-            return_value=[membership],
-        ), patch(
-            "src.gymchallenge.loaders.load_membership_events",
+            "src.gymchallenge.report_service.generate_cycle_report",
+            autospec=True,
+            return_value=expected_result,
+        )as mock_generate:
+            response = self.client.post(
+                "/admin/reports",
+                data={
+                    "cycle_id": "spring26",
+                    "report_type": "leaderboard",
+                },
+            )
+
+        mock_generate.assert_called_once_with(
+            cycle_id="spring26",
+            as_of=fake_now,
+            tz=BERLIN,
+            include_inactive=False,
+        )
+        self.assertEqual(response.status_code, 200)
+        csv_text = response.data.decode("utf-8")
+        header = csv_text.splitlines()[0]
+        self.assertEqual(header, "Rank,Participant ID,Display Name,Total Points")
+        self.assertIn('1,walker-luke-01,"Walker, Luke",9', csv_text)
+        self.assertEqual(response.mimetype, "text/csv")
+        self.assertEqual(response.headers["Content-Disposition"], "attachment; filename=leaderboard_spring26.csv")
+
+    def test_report_handles_service_value_error(self) -> None:
+        with patch(
+            "src.ui.routes.admin_routes.get_cycles_for_list",
             return_value=[],
         ), patch(
-            "src.gymchallenge.loaders.load_submissions",
+            "src.gymchallenge.report_service.generate_cycle_report",
+            autospec=True,
+            side_effect=ValueError("Cycle not found"),
+        ):
+            response = self.client.post(
+                "/admin/reports",
+                data={
+                    "cycle_id": "missing-cycle",
+                    "report_type": "leaderboard",
+                },
+            )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.location, "/admin/reports")
+        with self.client.session_transaction() as session:
+            self.assertIn(("error", "Cycle not found"), session["_flashes"])
+
+    def test_leaderboard_report_excludes_archived_participants(self) -> None:
+        """Leaderboard CSV should exclude archived participants."""
+        from datetime import date
+
+        active_membership = replace(TEST_MEMBERSHIP, participant_id="smith-jane-01")
+
+        participant_rows = [
+            {
+                "participant_id":"walker-luke-01",
+                "first_name": "Luke",
+                "last_name": "Walker",
+                "archived": True,
+            },
+            {
+                "participant_id": "smith-jane-01",
+                "first_name": "Jane",
+                "last_name": "Smith",
+                "archived": False,
+            }
+        ]
+
+        fake_now = datetime(2026, 3, 11, 22, 00, tzinfo=BERLIN)
+
+        self.app.config["GYM_TIMEZONE"] = "Europe/Berlin"
+
+        with freeze_time(
+            fake_now,
+            "datetime.datetime",
+        ), patch(
+            "src.ui.routes.admin_routes.get_cycles_for_list",
             return_value=[],
         ), patch(
-            "src.gymchallenge.loaders.load_corrections",
-            return_value=[],
+            "src.gymchallenge.report_service.data_path",
+            side_effect=lambda name: name,
         ), patch(
-            "src.gymchallenge.display_names.build_display_name_map",
-            return_value={"walker-luke-01": "Luke Walker"},
+            "src.gymchallenge.report_service.load_list",
+            side_effect= lambda path: participant_rows if path == "participants.json" else []
         ), patch(
-            "src.gymchallenge.scoring_engine.compute_daily_scores",
-            return_value={},
-        ) as mock_compute_daily_scores, patch(
-            "src.gymchallenge.scoring_engine.build_leaderboard",
-            return_value=[("walker-luke-01", 9)],
-        ) as mock_build_leaderboard:
+            "src.gymchallenge.report_service.load_cycles",
+            return_value=[TEST_CYCLE],
+        ), patch(
+            "src.gymchallenge.report_service.load_memberships",
+            return_value=[TEST_MEMBERSHIP, active_membership],
+        ):
             response = self.client.post(
                 "/admin/reports",
                 data={
@@ -670,17 +608,81 @@ class UiAlphaRegressionTests(unittest.TestCase):
             )
 
         self.assertEqual(response.status_code, 200)
+        csv_text = response.data.decode("utf-8")
+        self.assertEqual(csv_text.splitlines(), [
+            'Rank,Participant ID,Display Name,Total Points',
+            '1,smith-jane-01,"Smith, Jane",-3'])
 
-        expected_to_day = date(2026, 3, 16)
+    def test_active_cycle_report_uses_elapsed_days_only(self) -> None:
+        """Active-cycle leaderboard reports should stop at the current score day."""
 
-        self.assertEqual(
-            mock_compute_daily_scores.call_args.kwargs["cycle_end"],
-            expected_to_day,
-        )
-        self.assertEqual(
-            mock_build_leaderboard.call_args.kwargs["to_day"],
-            expected_to_day,
-        )
+        fake_now = datetime(2026, 3, 16, 21, 0, tzinfo=BERLIN)
+
+        participant_rows = [
+            {
+                "participant_id": "walker-luke-01",
+                "first_name": "Luke",
+                "last_name": "Walker",
+                "archived": False,
+            }
+        ]
+
+        submissions = [
+            Submission(
+                submission_id="s1",
+                cycle_id="spring26",
+                participant_id="walker-luke-01",
+                submitted_at=datetime(2026, 3, 13, 20, 30, tzinfo=BERLIN),
+                points=5,
+                source="ui",
+            ),
+            Submission(
+                submission_id="s2",
+                cycle_id="spring26",
+                participant_id="walker-luke-01",
+                submitted_at=datetime(2026, 3, 16, 20, 30, tzinfo=BERLIN),
+                points=5,
+                source="ui",
+            )
+        ]
+
+        self.app.config["GYM_TIMEZONE"] = "Europe/Berlin"
+
+        with freeze_time(
+            fake_now,
+            "datetime.datetime",
+        ), patch(
+            "src.gymchallenge.report_service.data_path",
+            side_effect=lambda name: name,
+        ), patch(
+            "src.gymchallenge.report_service.load_list",
+            side_effect= lambda path: participant_rows if path == "participants.json" else [],
+        ), patch(
+            "src.gymchallenge.report_service.load_cycles",
+            return_value=[TEST_CYCLE],
+        ), patch(
+            "src.gymchallenge.report_service.load_memberships",
+            return_value=[TEST_MEMBERSHIP],
+        ), patch(
+            "src.gymchallenge.report_service.load_submissions",
+            return_value=submissions
+        ), patch(
+            "src.ui.routes.admin_routes.get_cycles_for_list",
+            return_value=[],
+        ):
+            response = self.client.post(
+                "/admin/reports",
+                data={
+                    "cycle_id": "spring26",
+                    "report_type": "leaderboard",
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        csv_text = response.data.decode("utf-8")
+        self.assertEqual(csv_text.splitlines(), [
+            'Rank,Participant ID,Display Name,Total Points',
+            '1,walker-luke-01,"Walker, Luke",-5'])
 
     def test_admin_submissions_page_displays_score_day(self) -> None:
         """Admin submissions page should render the derived score day."""
@@ -877,61 +879,46 @@ class UiAlphaRegressionTests(unittest.TestCase):
 
         self.app.config["GYM_TIMEZONE"] = "America/New_York"
 
-        selected_cycle = SimpleNamespace(
+        expected_result = ReportResult(
             cycle_id="spring26",
-            start_day=date(2026, 3, 10),
-            end_day=date(2026, 3, 30),
-        )
-        membership = SimpleNamespace(
-            cycle_id="spring26",
-            participant_id="walker-luke-01",
+            period=ReportPeriod(
+                start_day=date(2026, 3, 10),
+                end_day=date(2026, 3, 16),
+                last_completed_day=date(2026, 3, 15),
+            ),
+            leaderboard=[("walker-luke-01", 9)],
+            display_name_map={"walker-luke-01": "Walker, Luke"},
         )
 
         with freeze_time(
             fake_now,
             "datetime.datetime",
         ), patch(
-            "src.gymchallenge.data_paths.data_path",
-            return_value="/tmp/mock.json",
-        ), patch(
-            "src.gymchallenge.storage_json.load_list",
+            "src.ui.routes.admin_routes.get_cycles_for_list",
             return_value=[],
         ), patch(
-            "src.gymchallenge.loaders.load_cycles",
-            return_value=[selected_cycle],
-        ), patch(
-            "src.gymchallenge.loaders.load_memberships",
-            return_value=[membership],
-        ), patch(
-            "src.gymchallenge.loaders.load_membership_events",
-            return_value=[],
-        ), patch(
-            "src.gymchallenge.loaders.load_submissions",
-            return_value=[],
-        ), patch(
-            "src.gymchallenge.loaders.load_corrections",
-            return_value=[],
-        ), patch(
-            "src.gymchallenge.display_names.build_display_name_map",
-            return_value={"walker-luke-01": "Luke Walker"},
-        ), patch(
-            "src.gymchallenge.scoring_engine.compute_daily_scores",
-            return_value={},
-        ) as mock_compute_daily_scores, patch(
-            "src.gymchallenge.scoring_engine.build_leaderboard",
-            return_value=[("walker-luke-01", 9)],
-        ):
+            "src.gymchallenge.report_service.generate_cycle_report",
+            autospec=True,
+            return_value=expected_result,
+        ) as mock_generate:
             response = self.client.post(
                 "/admin/reports",
                 data={
                     "cycle_id": "spring26",
                     "report_type": "leaderboard",
+                    "include_inactive": "1",
                 },
             )
 
         self.assertEqual(response.status_code, 200)
+        mock_generate.assert_called_once_with(
+            cycle_id="spring26",
+            as_of=fake_now,
+            tz=ZoneInfo("America/New_York"),
+            include_inactive=True,
+        )
         self.assertEqual(
-            mock_compute_daily_scores.call_args.kwargs["tz"].key,
+            mock_generate.call_args.kwargs["as_of"].tzinfo.key,
             "America/New_York",
         )
 
@@ -1024,27 +1011,6 @@ class UiAlphaRegressionTests(unittest.TestCase):
 
     def test_leaderboard_report_uses_valid_submissions_only(self) -> None:
         """Leaderboard reports must use only valid historical submissions."""
-        from datetime import date, datetime
-        from zoneinfo import ZoneInfo
-
-        selected_cycle = Cycle(
-            cycle_id="spring26",
-            name="spring26",
-            start_day=date(2026, 3, 10),
-            end_day=date(2026, 3, 30),
-            created_at=datetime(2026, 3, 10, 19, 00, tzinfo=BERLIN),
-            active=True,
-        )
-
-        membership = Membership(
-            cycle_id="spring26",
-            participant_id="walker-luke-01",
-            active_in_cycle=True,
-            joined_at=datetime(2026, 3, 10, 20, 0, tzinfo=BERLIN),
-            left_at=None,
-            inactive_reason=None,
-            inactive_effective_score_day=None,
-        )
 
         invalid_submission = Submission(
             submission_id="s1",
@@ -1073,6 +1039,15 @@ class UiAlphaRegressionTests(unittest.TestCase):
             source="ui",
         )
 
+        participant_rows = [
+            {
+                "participant_id": "walker-luke-01",
+                "first_name": "Luke",
+                "last_name": "Walker",
+                "archived": False,
+            }
+        ]
+
         fake_now = datetime(2026, 3, 16, 21, 0, tzinfo=BERLIN)
 
         self.app.config["GYM_TIMEZONE"] = "Europe/Berlin"
@@ -1081,36 +1056,27 @@ class UiAlphaRegressionTests(unittest.TestCase):
             fake_now,
             "datetime.datetime",
         ), patch(
-            "src.gymchallenge.data_paths.data_path",
-            return_value="/tmp/mock.json",
+            "src.gymchallenge.report_service.data_path",
+            side_effect=lambda name: name,
         ), patch(
-            "src.gymchallenge.storage_json.load_list",
+            "src.gymchallenge.report_service.load_list",
+            side_effect= lambda path: participant_rows if path == "participants.json" else [],
+        ), patch(
+            "src.gymchallenge.report_service.load_cycles",
+            return_value=[TEST_CYCLE],
+        ), patch(
+            "src.gymchallenge.report_service.load_memberships",
+            return_value=[TEST_MEMBERSHIP],
+        ), patch(
+            "src.gymchallenge.report_service.load_submissions",
+            return_value=[invalid_submission, valid_submission, future_submission]
+        ), patch(
+            "src.ui.routes.admin_routes.get_cycles_for_list",
             return_value=[],
         ), patch(
-            "src.gymchallenge.loaders.load_cycles",
-            return_value=[selected_cycle],
-        ), patch(
-            "src.gymchallenge.loaders.load_memberships",
-            return_value=[membership],
-        ), patch(
-            "src.gymchallenge.loaders.load_membership_events",
-            return_value=[],
-        ), patch(
-            "src.gymchallenge.loaders.load_submissions",
-            return_value=[invalid_submission, valid_submission, future_submission],
-        ), patch(
-            "src.gymchallenge.loaders.load_corrections",
-            return_value=[],
-        ), patch(
-            "src.gymchallenge.display_names.build_display_name_map",
-            return_value={"walker-luke-01": "Luke Walker"},
-        ), patch(
-            "src.gymchallenge.scoring_engine.compute_daily_scores",
-            return_value={},
-        ) as mock_compute_daily_scores, patch(
-            "src.gymchallenge.scoring_engine.build_leaderboard",
-            return_value=[("walker-luke-01", 9)],
-        ) as mock_build_leaderboard:
+            "src.gymchallenge.report_service.compute_daily_scores",
+            wraps=compute_daily_scores,
+        ) as mock_compute_daily_scores:
             response = self.client.post(
                 "/admin/reports",
                 data={
@@ -1120,12 +1086,15 @@ class UiAlphaRegressionTests(unittest.TestCase):
             )
 
         self.assertEqual(response.status_code, 200)
-
         mock_compute_daily_scores.assert_called_once()
         self.assertEqual(
             mock_compute_daily_scores.call_args.kwargs["submissions"],
             [valid_submission],
         )
+        csv_text = response.data.decode("utf-8")
+        self.assertEqual(csv_text.splitlines(), [
+            'Rank,Participant ID,Display Name,Total Points',
+            '1,walker-luke-01,"Walker, Luke",-12'])
 
     def test_lifecycle_processing_uses_valid_submissions_only(self):
         from src.ui.routes.participant_routes import _run_auto_inactive_and_reactivate
