@@ -7,6 +7,7 @@ from src.gymchallenge.scoring_time import (
     score_day_for_timestamp,
     first_eligible_score_day,
     last_eligible_score_day,
+    last_completed_score_day,
 )
 
 
@@ -185,6 +186,55 @@ class TestScoringTime(unittest.TestCase):
         dt = datetime(2026, 3, 2, 20, 0, 0)  # naive
         with self.assertRaises(ValueError):
             last_eligible_score_day(dt, BERLIN)
+
+    def test_last_completed_score_day_boundaries(self):
+        dt = datetime.fromisoformat("2026-03-16T00:00:00+01:00")
+        self.assertEqual(
+            last_completed_score_day(dt, BERLIN).isoformat(),
+            "2026-03-14",
+        )
+
+        dt = datetime.fromisoformat("2026-03-16T11:59:00+01:00")
+        self.assertEqual(
+            last_completed_score_day(dt, BERLIN).isoformat(),
+            "2026-03-14",
+        )
+
+        dt = datetime.fromisoformat("2026-03-16T12:00:00+01:00")
+        self.assertEqual(
+            last_completed_score_day(dt, BERLIN).isoformat(),
+            "2026-03-15",
+        )
+
+        dt = datetime.fromisoformat("2026-03-16T19:59:00+01:00")
+        self.assertEqual(
+            last_completed_score_day(dt, BERLIN).isoformat(),
+            "2026-03-15",
+        )
+
+        dt = datetime.fromisoformat("2026-03-16T20:00:00+01:00")
+        self.assertEqual(
+            last_completed_score_day(dt, BERLIN).isoformat(),
+            "2026-03-15",
+        )
+
+    def test_last_completed_score_day_timezone_conversion(self):
+        dt = datetime.fromisoformat("2026-03-16T10:59:00+00:00")
+        self.assertEqual(
+            last_completed_score_day(dt, BERLIN).isoformat(),
+            "2026-03-14",
+        )
+
+        dt = datetime.fromisoformat("2026-03-16T11:00:00+00:00")
+        self.assertEqual(
+            last_completed_score_day(dt, BERLIN).isoformat(),
+            "2026-03-15",
+        )
+
+    def test_last_completed_score_day_requires_timezone_aware(self):
+        dt = datetime(2026, 3, 2, 20, 0, 0)  # naive
+        with self.assertRaises(ValueError):
+            last_completed_score_day(dt, BERLIN)
 
 if __name__ == "__main__":
     unittest.main()

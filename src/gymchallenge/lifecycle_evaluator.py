@@ -3,6 +3,7 @@ from datetime import date, time, timedelta
 from .scoring_time import(
     first_eligible_score_day,
     last_eligible_score_day,
+    last_completed_score_day,
 )
 
 @dataclass(frozen=True)
@@ -31,10 +32,7 @@ def evaluate_lifecycle(
 
     local_as_of = as_of.astimezone(tz)
 
-    if local_as_of.time() < time(12, 0):
-        last_completed_day = local_as_of.date() - timedelta(days=2)
-    else:
-        last_completed_day = local_as_of.date() - timedelta(days=1)
+    last_completed_day = last_completed_score_day(as_of, tz)
 
     membership_end = cycle_end
 

@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 from .models import Cycle
 from .cycle_timeline import cycle_status
 from .display_names import build_display_name_map
-from .scoring_time import score_day_for_timestamp
+from .scoring_time import score_day_for_timestamp, last_completed_score_day
 from .scoring_engine import compute_daily_scores, build_leaderboard
 from .submission_ops import filter_valid_submissions
 from .data_paths import data_path
@@ -59,17 +59,17 @@ def resolve_report_period(
             last_completed_day=cycle.end_day,
         )
 
+    last_completed_day = last_completed_score_day(as_of, tz)
+
     current_score_day = score_day_for_timestamp(
         dt=as_of,
         tz=tz,
     )
 
     if current_score_day is None:
-        report_end_day = as_of.astimezone(tz).date() - timedelta(days=1)
-        last_completed_day = report_end_day
+        report_end_day = last_completed_day
     else:
         report_end_day = current_score_day
-        last_completed_day = report_end_day - timedelta(days=1)
 
     if last_completed_day < cycle.start_day:
         last_completed_day = None

@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
 from typing import Dict, List
 from zoneinfo import ZoneInfo
 from dataclasses import dataclass
 
 from .models import Submission, Membership, Correction, MembershipEvent
-from .scoring_time import score_day_for_timestamp
+from .scoring_time import score_day_for_timestamp, last_completed_score_day
 from .cycle_rules import score_day_in_cycle
 from .membership_timeline import build_active_day_map
 
@@ -128,14 +128,8 @@ def detect_auto_inactive(
     Inactivity becomes effective the next score day (the day after the streak completes).
     """
     updates: Dict[str, date] = {}
-    local_as_of = as_of.astimezone(tz)
-    local_date = local_as_of.date()
-    local_time = local_as_of.time()
 
-    if local_time < time(12, 0):
-        last_completed_day = local_date - timedelta(days=2)
-    else:
-        last_completed_day = local_date - timedelta(days=1)
+    last_completed_day = last_completed_score_day(as_of, tz)
 
     evaluation_end = min(cycle_end, last_completed_day)
 

@@ -121,3 +121,25 @@ def last_eligible_score_day(left_at: datetime, tz: ZoneInfo) -> date:
     local = _to_tz(left_at, tz)
 
     return (local.date() - timedelta(days=1))
+
+def last_completed_score_day(as_of: datetime, tz: ZoneInfo) -> date:
+    """
+    Return the most recent score day whose scoring window has closed.
+
+    Rules:
+    - Before 12:00 local time, return the local date minus two days.
+    - At or after 12:00, return the local date minus one day.
+
+    Requirements:
+    - as_of must be timezone-aware.
+    - The cutoff is determined in the configured timezone.
+
+    Cycle and membership boundaries are applied by the caller.
+    """
+    local = _to_tz(as_of, tz)
+
+    if local.time() < time(12, 0):
+        return (local.date() - timedelta(days=2))
+
+    else:
+        return (local.date() - timedelta(days=1))
