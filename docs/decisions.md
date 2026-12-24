@@ -154,3 +154,58 @@ local repair and validation
 Carry-forward rule
 
 Do not skip the second full QA cycle after meaningful correctness and runtime-configuration repairs.
+
+2026-12-24 — Administrative correction policy
+
+Decision
+
+Administrative corrections are an exceptional, discretionary
+mechanism for resolving legitimate scoring errors.
+
+Corrections are not intended to be advertised to participants
+as an alternative to submitting points within the normal
+scoring window.
+
+Corrections must not be used to award bonus points or extra credit.
+
+Rationale
+
+Corrections preserve scoring accuracy while maintaining participant
+accountability and an auditable administrative history.
+
+The CLI and Flask UI must enforce the same correction rules.
+
+Result
+
+Correction validation and persistence are centralized in:
+
+src/gymchallenge/correction_ops.py
+src/gymchallenge/correction_service.py
+
+A correction must:
+
+- Reference an existing cycle.
+- Reference a participant who belongs to that cycle.
+- Target a score day within the cycle date range.
+- Target a historically eligible membership score day.
+- Target a completed scoring day.
+- Provide replacement points between -3 and 5, inclusive.
+- Include a nonblank administrative reason.
+
+A participant's current inactive status does not independently
+prevent correction of a historically eligible score day.
+
+Corrections replace the applicable score value without modifying
+the original submission or independently establishing participation.
+
+Multiple corrections for the same participant, cycle, and score day
+are permitted. Each correction is preserved in the audit history,
+with the latest correction taking precedence.
+
+Carry-forward rule
+
+All administrative correction entry points must use shared
+backend validation and persistence.
+
+Bonus points and extra credit must be implemented through a
+separate mechanism before transitioning to hosted deployment.

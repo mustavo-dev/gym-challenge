@@ -140,26 +140,53 @@ reliable sort behavior by timestamp and other supported filters
 
 Correction Requirements
 
-The system must allow an admin to create corrections.
+The system must allow an admin to create administrative
+corrections for legitimate scoring errors.
 
 Each correction must include:
 
-correction ID
-cycle ID
-participant ID
-score day
-new points
-reason
-created timestamp
-admin identity
+- correction ID
+- cycle ID
+- participant ID
+- score day
+- replacement points
+- reason
+- created timestamp
+- admin identity
 
-Corrections must be restricted to participants who are valid members of the relevant cycle.
+Correction validation must enforce the following requirements:
 
-The corrections page must support filtering eligible participant choices by score day / matching cycle.
+- The specified cycle must exist.
+- The participant must belong to the specified cycle.
+- The score day must fall within the cycle date range.
+- The score day must fall within the participant's historical
+  membership eligibility period.
+- The scoring window for the requested score day must have closed.
+- Replacement points must be between -3 and 5, inclusive.
+- A nonblank administrative reason must be provided.
 
-Corrections must override base scoring for the relevant participant and score day.
+Corrections may target historically eligible score days regardless
+of the participant's current inactive status.
 
-Latest correction should remain the highest-precedence correction where multiple corrections exist for the same score day path.
+The corrections page must support filtering participant choices
+by score day and matching cycle.
+
+Corrections must override base scoring for the relevant participant
+and score day without modifying the original submission or
+independently establishing participation.
+
+Multiple corrections for the same participant, cycle, and score day
+must be permitted and preserved for administrative auditing.
+
+The latest correction must take precedence.
+
+CLI and UI correction workflows must use the same backend
+validation and persistence logic.
+
+Correction timestamps and scoring eligibility calculations must
+use configured timezone behavior.
+
+Corrections must not be used to award bonus points or extra credit.
 
 Scoring Requirements
 

@@ -11,6 +11,14 @@ The project follows a layered structure.
 
 Handles command parsing and user interaction.
 
+**Application Service Layer**
+
+Coordinates domain validation and persistence for application
+operations shared by the CLI and Flask UI.
+
+Shared services prevent runtime entry points from independently
+implementing business rules or record persistence.
+
 **Domain Logic Layer**
 
 Contains all business rules:
@@ -31,9 +39,18 @@ Local JSON files provide persistence.
 
 ## UI Integration Rule
 
-Future UI components must interact with the **domain logic layer**, not directly with the storage layer.
+CLI and UI entry points must delegate authoritative business
+validation to the domain logic layer.
 
-This prevents duplication of business rules and ensures consistent behavior across CLI and UI systems.
+Where a shared application service exists, both entry points
+must use that service to coordinate validation and persistence.
+
+Entry points remain responsible for parsing user input, obtaining
+runtime configuration, loading required context, and presenting
+results or validation errors.
+
+Business rules must not be independently duplicated across
+CLI and UI entry points.
 
 ┌─────────────────────────────────────────────────────────────┐
 │                        CLI ENTRYPOINT                       │
@@ -103,3 +120,61 @@ This prevents duplication of business rules and ensures consistent behavior acro
 │ data/cycles.json                                            │
 │ exports/*.csv                                               │
 └─────────────────────────────────────────────────────────────┘
+
+## Shared Submission and Correction Services
+
+The submission and administrative correction workflows use shared
+application services to ensure consistent behavior across the CLI
+and Flask UI.
+
+```text
+CLI / Flask UI
+      |
+      v
+Application Service
+      |
+      +--> Domain Validation
+      |         |
+      |         +--> Shared Scoring Rules
+      |         +--> Membership Eligibility
+      |         +--> Cycle and Scoring Time Rules
+      |
+      v
+Storage Helpers
+      |
+      v
+JSON Runtime Data
+```
+
+### Submission Workflow
+
+- `submission_ops.py` provides submission validation.
+- `submission_service.py` coordinates submission validation
+  and persistence.
+- `record_submission()` is the shared submission entry point.
+
+### Administrative Correction Workflow
+
+- `correction_ops.py` provides administrative correction validation.
+- `correction_service.py` coordinates correction validation
+  and persistence.
+- `record_correction()` is the shared correction entry point.
+- `CorrectionValidationError` provides structured validation errors.
+
+Correction validation occurs before correction storage access,
+ID generation, or record persistence.
+
+### Shared Scoring Rules
+
+`scoring_rules.py` contains reusable scoring validation rules.
+
+`daily_points_in_range()` enforces the inclusive daily points
+range of -3 through 5 for both submissions and corrections.
+
+### Import and Testing Conventions
+
+Imports should normally be declared at module level unless a
+specific dependency or runtime requirement justifies a local import.
+
+Unit tests must patch dependencies where they are looked up by
+the code under test.

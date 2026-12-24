@@ -71,9 +71,51 @@ Automatic system actions (auto-inactive or auto-reactivation via submission) als
 
 ## admin
 
-* admin correct --cycle-id ... --name "Last, First" --score-day YYYY-MM-DD --points N --reason "..."
 * admin reactivate --cycle-id ... --name "Last, First" [--effective-day YYYY-MM-DD] --reason "..."
 * admin apply-auto-inactive --cycle-id ... --through YYYY-MM-DD
+
+## correction
+
+### correction add
+
+Records an administrative score correction.
+
+```bash
+python3 -m src.main correction add \
+    --cycle-id <id> \
+    --participant-id <id> \
+    --score-day YYYY-MM-DD \
+    --points N \
+    --reason "..."
+```
+
+All five arguments are required.
+
+### Correction Rules
+
+- The specified cycle must exist.
+- The participant must belong to the specified cycle.
+- The score day must fall within the cycle date range and the
+  participant's historical membership eligibility period.
+- The scoring window for the requested score day must have closed.
+- Replacement points must be between -3 and 5, inclusive.
+- A nonblank administrative reason is required.
+
+Historically eligible score days may be corrected regardless of
+the participant's current inactive status.
+
+Corrections are appended as new records without modifying original
+submissions or previous correction records.
+
+The latest correction takes precedence during score computation.
+
+The correction creation timestamp and admin identity are obtained
+from runtime configuration and configured timezone behavior.
+
+The CLI uses the same correction validation and persistence
+service as the Flask admin UI.
+
+Invalid corrections are rejected before correction persistence.
 
 ## report
 

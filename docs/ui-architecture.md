@@ -11,36 +11,36 @@ Customer-specific identity and runtime environment values are now handled throug
 
 The UI follows a layered design:
 
-Flask Route  
-↓  
-UI Service / Config Helper  
-↓  
-Backend Loaders / Domain Logic  
-↓  
+Flask Route
+↓
+UI Service / Config Helper
+↓
+Backend Loaders / Domain Logic
+↓
 JSON Storage
 
 Example request path:
 
-GET /admin/submissions  
-↓  
-`admin_routes.py`  
-↓  
-`submission_ui_service.py`  
-↓  
-backend loaders / display shaping  
-↓  
+GET /admin/submissions
+↓
+`admin_routes.py`
+↓
+`submission_ui_service.py`
+↓
+backend loaders / display shaping
+↓
 template rendering
 
 Example runtime-config path:
 
-POST /submit  
-↓  
-`participant_routes.py`  
-↓  
-`src/ui/config.py` (`get_ui_timezone`)  
-↓  
-score-day and submission logic  
-↓  
+POST /submit
+↓
+`participant_routes.py`
+↓
+`src/ui/config.py` (`get_ui_timezone`)
+↓
+score-day and submission logic
+↓
 JSON storage append
 
 ---
@@ -167,8 +167,13 @@ Participant routes
 The post-alpha repair cycle introduced important UI/runtime changes:
 
 invalid submission-window protection in the submit route
-corrections restricted to valid cycle members
+administrative corrections restricted to completed score days
+within cycle and historical membership eligibility boundaries
 corrections page score-day filtering flow
+shared CLI and UI correction validation and persistence
+administrative correction validation errors displayed through
+Flask flash messages
+append-only administrative correction history
 archived participants excluded from normal leaderboard export paths
 active-cycle leaderboard reporting limited to elapsed days
 submit success feedback includes recorded timestamp

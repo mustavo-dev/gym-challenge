@@ -128,10 +128,23 @@ reason
 created_at
 admin
 Notes
-corrections must only apply to valid members of the relevant cycle
-corrections override base scoring for the relevant score day
-admin identity should come from configured admin name
-correction creation timestamps should use configured runtime timezone behavior
+- Corrections are administrative replacement scores, not
+  additional points.
+- Replacement points must be between -3 and 5, inclusive.
+- Corrections must reference an existing cycle and a participant
+  with historical membership eligibility for the requested score day.
+- Corrections may only target completed score days.
+- A nonblank administrative reason is required.
+- Admin identity must come from the configured admin name.
+- The created_at timestamp must be timezone-aware.
+- The score_day field is stored as an ISO-formatted date.
+- The created_at field is stored as an ISO-formatted datetime.
+- Correction records are append-only.
+- Multiple corrections for the same participant, cycle, and score
+  day are permitted.
+- The latest correction takes precedence during score computation.
+- Corrections do not modify original submission records or
+  independently establish participation.
 
 System Event Model
 

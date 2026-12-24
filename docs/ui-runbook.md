@@ -104,12 +104,33 @@ Admin submissions visibility
 The admin submissions page now exposes score day and uses improved timestamp sorting.
 
 Corrections flow
-The corrections page now has a score-day filter flow:
-select/load a score day
-eligible participants are filtered to the relevant cycle
-add the correction
 
-The backend also rejects corrections for non-members of the relevant cycle.
+Administrative corrections are intended for exceptional,
+legitimate scoring errors at the admin's discretion.
+
+To record a correction:
+
+1. Select and load the applicable score day.
+2. Select a participant from the matching cycle.
+3. Enter the replacement points.
+4. Enter a reason for the correction.
+5. Submit the correction.
+
+Replacement points must be between -3 and 5, inclusive.
+
+The backend verifies that the requested score day is completed,
+falls within the relevant cycle, and falls within the participant's
+historical membership eligibility period.
+
+Invalid corrections are rejected without creating a correction
+record. The admin receives a validation error message.
+
+Successful corrections create a new administrative history record.
+
+Previous corrections and original submissions are preserved.
+The latest correction takes precedence in score computation.
+
+Corrections must not be used to award bonus points or extra credit.
 
 Reports behavior
 Leaderboard report generation now:
@@ -145,10 +166,26 @@ successful submission shows recorded timestamp
 corrections page filters eligible participants by score day
 reports export successfully
 archived participants do not appear in normal leaderboard export paths
+
 Automated Validation
 
 Run the current focused validation pack:
 python3 -m unittest tests.test_ui_alpha_regressions tests.test_ui_app_config tests.test_ui_config_helpers tests.test_submission_ui_service tests.test_runtime_config
+
+Administrative correction validation:
+
+```bash
+python3 -m unittest \
+    tests.test_correction_ops \
+    tests.test_correction_service \
+    tests.test_cli_correction \
+    tests.test_corrections \
+    tests.test_ui_alpha_regressions
+```
+
+This test pack verifies correction domain rules, persistence,
+CLI integration, UI regression behavior, and existing scoring
+override behavior.
 
 Run broader test packs as needed before the next 7-day QA cycle.
 

@@ -24,6 +24,38 @@ Known issues from the trial include:
 
 The v1.2 build remains in development and is not ready for hosted deployment or release. Defects discovered during the acceptance trial remain pending investigation and repair.
 
+### Repair and validation update — 2026-12-24
+
+#### Administrative correction repairs
+
+- Centralized administrative correction validation in
+  `correction_ops.py`.
+- Centralized correction persistence in `correction_service.py`.
+- Updated CLI and Flask administrative correction workflows
+  to use the same validation and persistence service.
+- Restricted corrections to completed score days within
+  the relevant cycle and historical membership eligibility period.
+- Required a nonblank administrative reason for each correction.
+- Preserved append-only correction history and latest-correction
+  precedence.
+- Extracted shared daily points range validation into
+  `scoring_rules.py` for use by submissions and corrections.
+- Added automated correction validation, persistence,
+  CLI integration, and UI regression coverage.
+
+#### Maintainability improvements
+
+- Consolidated administrative route imports at module level.
+- Updated affected test mock targets to reflect the consolidated
+  imports.
+- Removed an unused import from the CLI entry point.
+
+#### Validation
+
+- 215 of 215 targeted regression tests passed.
+- Local acceptance testing remains required before release
+  or hosted deployment preparation.
+
 ## [1.1.0-dev] - 2026-04-09
 
 ### Status
