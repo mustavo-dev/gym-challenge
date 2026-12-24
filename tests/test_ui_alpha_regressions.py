@@ -465,19 +465,19 @@ class UiAlphaRegressionTests(unittest.TestCase):
             "src.ui.routes.admin_routes.find_cycle_id_for_score_day",
             return_value="spring26",
         ), patch(
-            "src.gymchallenge.data_paths.data_path",
+            "src.ui.routes.admin_routes.data_path",
             return_value="/tmp/mock.json",
         ), patch(
-            "src.gymchallenge.storage_json.load_list",
+            "src.ui.routes.admin_routes.load_list",
             return_value=[],
         ), patch(
-            "src.gymchallenge.loaders.load_cycles",
+            "src.ui.routes.admin_routes.load_cycles",
             return_value=[cycle],
         ),patch(
             "src.gymchallenge.id_ops.new_correction_id",
             return_value="cor-001",
         ) as mock_new_correction_id, patch(
-            "src.gymchallenge.storage_ops.append_row",
+            "src.ui.routes.admin_routes.append_row",
         ) as mock_append_row, patch(
             "src.gymchallenge.correction_service.data_path",
             return_value="/tmp/corrections.json",
@@ -536,15 +536,15 @@ class UiAlphaRegressionTests(unittest.TestCase):
 
         with freeze_time(
             fake_now,
-            "datetime.datetime",
+            "src.ui.routes.admin_routes.datetime",
         ), patch(
             "src.ui.routes.admin_routes.find_cycle_id_for_score_day",
             return_value="spring26",
         ), patch(
-            "src.gymchallenge.data_paths.data_path",
+            "src.ui.routes.admin_routes.data_path",
             return_value="/tmp/mock.json",
         ), patch(
-            "src.gymchallenge.storage_json.load_list",
+            "src.ui.routes.admin_routes.load_list",
             return_value=[
                 {
                     "cycle_id": "spring26",
@@ -552,13 +552,13 @@ class UiAlphaRegressionTests(unittest.TestCase):
                 }
             ],
         ), patch(
-            "src.gymchallenge.loaders.load_cycles",
+            "src.ui.routes.admin_routes.load_cycles",
             return_value=[cycle],
         ),patch(
             "src.gymchallenge.id_ops.new_correction_id",
             return_value="cor-001",
         ) as mock_new_correction_id, patch(
-            "src.gymchallenge.storage_ops.append_row",
+            "src.ui.routes.admin_routes.append_row",
         ) as mock_append_row, patch(
             "src.gymchallenge.correction_service.data_path",
             return_value="/tmp/corrections.json",
@@ -568,7 +568,7 @@ class UiAlphaRegressionTests(unittest.TestCase):
         ) as mock_service_new_correction_id, patch(
             "src.gymchallenge.correction_service.append_row",
         ) as mock_service_append_row, patch(
-            "src.gymchallenge.loaders.load_memberships",
+            "src.ui.routes.admin_routes.load_memberships",
             return_value=[membership]
         ):
             response = self.client.post(
@@ -631,15 +631,15 @@ class UiAlphaRegressionTests(unittest.TestCase):
 
         with freeze_time(
             fake_now,
-            "datetime.datetime",
+            "src.ui.routes.admin_routes.datetime",
         ), patch(
             "src.ui.routes.admin_routes.find_cycle_id_for_score_day",
             return_value="spring26",
         ), patch(
-            "src.gymchallenge.data_paths.data_path",
+            "src.ui.routes.admin_routes.data_path",
             return_value="/tmp/mock.json",
         ), patch(
-            "src.gymchallenge.storage_json.load_list",
+            "src.ui.routes.admin_routes.load_list",
             return_value=[
                 {
                     "cycle_id": "spring26",
@@ -647,13 +647,13 @@ class UiAlphaRegressionTests(unittest.TestCase):
                 }
             ],
         ), patch(
-            "src.gymchallenge.loaders.load_cycles",
+            "src.ui.routes.admin_routes.load_cycles",
             return_value=[cycle],
         ),patch(
             "src.gymchallenge.id_ops.new_correction_id",
             return_value="cor-001",
         ) as mock_new_correction_id, patch(
-            "src.gymchallenge.storage_ops.append_row",
+            "src.ui.routes.admin_routes.append_row",
         ) as mock_append_row, patch(
             "src.gymchallenge.correction_service.data_path",
             return_value="/tmp/corrections.json",
@@ -663,7 +663,7 @@ class UiAlphaRegressionTests(unittest.TestCase):
         ) as mock_service_new_correction_id, patch(
             "src.gymchallenge.correction_service.append_row",
         ) as mock_service_append_row, patch(
-            "src.gymchallenge.loaders.load_memberships",
+            "src.ui.routes.admin_routes.load_memberships",
             return_value=[membership]
         ), patch(
             "src.ui.routes.admin_routes.get_admin_actor_name",
@@ -718,12 +718,12 @@ class UiAlphaRegressionTests(unittest.TestCase):
 
         with freeze_time(
             fake_now,
-            "datetime.datetime",
+            "src.ui.routes.admin_routes.datetime",
         ), patch(
             "src.ui.routes.admin_routes.get_cycles_for_list",
             return_value=[],
         ), patch(
-            "src.gymchallenge.report_service.generate_cycle_report",
+            "src.ui.routes.admin_routes.generate_cycle_report",
             autospec=True,
             return_value=expected_result,
         )as mock_generate:
@@ -754,7 +754,7 @@ class UiAlphaRegressionTests(unittest.TestCase):
             "src.ui.routes.admin_routes.get_cycles_for_list",
             return_value=[],
         ), patch(
-            "src.gymchallenge.report_service.generate_cycle_report",
+            "src.ui.routes.admin_routes.generate_cycle_report",
             autospec=True,
             side_effect=ValueError("Cycle not found"),
         ):
@@ -798,7 +798,7 @@ class UiAlphaRegressionTests(unittest.TestCase):
 
         with freeze_time(
             fake_now,
-            "datetime.datetime",
+            "src.ui.routes.admin_routes.datetime",
         ), patch(
             "src.ui.routes.admin_routes.get_cycles_for_list",
             return_value=[],
@@ -866,7 +866,7 @@ class UiAlphaRegressionTests(unittest.TestCase):
 
         with freeze_time(
             fake_now,
-            "datetime.datetime",
+            "src.ui.routes.admin_routes.datetime",
         ), patch(
             "src.gymchallenge.report_service.data_path",
             side_effect=lambda name: name,
@@ -1001,10 +1001,10 @@ class UiAlphaRegressionTests(unittest.TestCase):
                 {"participant_id": "outsider-01", "display_name": "Outsider One"},
             ],
         ), patch(
-            "src.gymchallenge.data_paths.data_path",
+            "src.ui.routes.admin_routes.data_path",
             return_value="/tmp/mock.json",
         ), patch(
-            "src.gymchallenge.storage_json.load_list",
+            "src.ui.routes.admin_routes.load_list",
             side_effect=[
                 [
                     {"cycle_id": "spring26", "participant_id": "member-01"},
@@ -1027,6 +1027,9 @@ class UiAlphaRegressionTests(unittest.TestCase):
         ), patch(
             "src.ui.routes.admin_routes.get_participant_choices",
             return_value=[],
+        ), patch(
+            "src.ui.routes.admin_routes.find_cycle_id_for_score_day",
+            return_value=None,
         ):
             response = self.client.get("/admin/corrections?score_day=2026-03-17")
 
@@ -1108,12 +1111,12 @@ class UiAlphaRegressionTests(unittest.TestCase):
 
         with freeze_time(
             fake_now,
-            "datetime.datetime",
+            "src.ui.routes.admin_routes.datetime",
         ), patch(
             "src.ui.routes.admin_routes.get_cycles_for_list",
             return_value=[],
         ), patch(
-            "src.gymchallenge.report_service.generate_cycle_report",
+            "src.ui.routes.admin_routes.generate_cycle_report",
             autospec=True,
             return_value=expected_result,
         ) as mock_generate:
@@ -1270,7 +1273,7 @@ class UiAlphaRegressionTests(unittest.TestCase):
 
         with freeze_time(
             fake_now,
-            "datetime.datetime",
+            "src.ui.routes.admin_routes.datetime",
         ), patch(
             "src.gymchallenge.report_service.data_path",
             side_effect=lambda name: name,

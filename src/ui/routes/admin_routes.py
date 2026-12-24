@@ -1,15 +1,36 @@
 """Admin-facing UI routes."""
 
-from flask import Blueprint, render_template, request, redirect, url_for, flash
+from datetime import date, datetime
 
-from src.ui.services.participant_admin_service import get_participants_for_list, get_participant_choices, filter_participants_for_view, get_all_participant_choices_for_system
-from src.ui.services.membership_ui_service import get_memberships_for_list, filter_memberships_for_view
-from src.ui.services.cycle_ui_service import get_cycles_for_list, find_cycle_id_for_score_day
-from src.ui.services.submission_ui_service import get_submissions_for_list, filter_and_sort_submissions_for_view
-from src.ui.services.correction_ui_service import get_corrections_for_list
-from src.ui.services.history_ui_service import get_history_for_list, filter_and_sort_history_for_view
+from flask import Blueprint, Response, flash, redirect, render_template, request, url_for
+
+from src.gymchallenge.correction_ops import CorrectionValidationError
+from src.gymchallenge.correction_service import record_correction
+from src.gymchallenge.cycle_ops import build_cycle_id, build_cycle_name, has_cycle_id
+from src.gymchallenge.cycle_timeline import cycle_overlaps_existing
+from src.gymchallenge.data_paths import data_path
+from src.gymchallenge.id_ops import new_system_event_id
+from src.gymchallenge.loaders import load_memberships, load_cycles
+from src.gymchallenge.membership_store import find_membership_index
+from src.gymchallenge.models import Cycle
+from src.gymchallenge.participant_ops import generate_participant_id
+from src.gymchallenge.participant_store import archive_participant_row, restore_participant_row
+from src.gymchallenge.report_service import generate_cycle_report, render_report_csv
+from src.gymchallenge.storage_json import load_list, save_list
+from src.gymchallenge.storage_ops import append_row
 
 from src.ui.config import get_ui_timezone, get_admin_actor_name
+from src.ui.services.correction_ui_service import get_corrections_for_list
+from src.ui.services.cycle_ui_service import get_cycles_for_list, find_cycle_id_for_score_day
+from src.ui.services.history_ui_service import get_history_for_list, filter_and_sort_history_for_view
+from src.ui.services.membership_ui_service import get_memberships_for_list, filter_memberships_for_view
+from src.ui.services.participant_admin_service import (
+    get_participants_for_list,
+    get_participant_choices,
+    filter_participants_for_view,
+    get_all_participant_choices_for_system,
+)
+from src.ui.services.submission_ui_service import get_submissions_for_list, filter_and_sort_submissions_for_view
 
 admin_bp = Blueprint(
     "admin",
@@ -35,12 +56,6 @@ def participants_page():
         if not first or not last:
             flash("First name and last name are required.", "error")
             return redirect(url_for("admin.participants_page"))
-
-        from src.gymchallenge.participant_ops import generate_participant_id
-        from src.gymchallenge.storage_ops import append_row
-        from src.gymchallenge.storage_json import load_list
-        from src.gymchallenge.data_paths import data_path
-        from datetime import datetime
 
         ui_tz = get_ui_timezone()
 
@@ -90,13 +105,6 @@ def memberships_page():
         if not (cycle_id and participant_id):
             flash("Cycle and participant are required.", "error")
             return redirect(url_for("admin.memberships_page"))
-
-        from datetime import datetime
-
-        from src.gymchallenge.data_paths import data_path
-        from src.gymchallenge.storage_json import load_list
-        from src.gymchallenge.storage_ops import append_row
-        from src.gymchallenge.membership_store import find_membership_index
 
         ui_tz = get_ui_timezone()
 
@@ -186,14 +194,6 @@ def corrections_page():
             flash("All correction fields are required.", "error")
             return redirect(url_for("admin.corrections_page"))
 
-        from datetime import date, datetime
-
-        from src.gymchallenge.storage_json import load_list
-        from src.gymchallenge.data_paths import data_path
-        from src.gymchallenge.loaders import load_memberships, load_cycles
-        from src.gymchallenge.correction_ops import CorrectionValidationError
-        from src.gymchallenge.correction_service import record_correction
-
         ui_tz = get_ui_timezone()
 
         try:
@@ -244,11 +244,6 @@ def corrections_page():
     participant_choices = get_participant_choices()
 
     if score_day_value:
-        from datetime import date
-
-        from src.gymchallenge.data_paths import data_path
-        from src.gymchallenge.storage_json import load_list
-
         try:
             score_day_date = date.fromisoformat(score_day_value)
         except ValueError:
@@ -290,16 +285,6 @@ def cycles_page():
         if not (season and year_raw and start_day and end_day):
             flash("All cycle fields are required.", "error")
             return redirect(url_for("admin.cycles_page"))
-
-        from datetime import date, datetime
-
-        from src.gymchallenge.cycle_ops import build_cycle_id, build_cycle_name, has_cycle_id
-        from src.gymchallenge.cycle_timeline import cycle_overlaps_existing
-        from src.gymchallenge.data_paths import data_path
-        from src.gymchallenge.loaders import load_cycles
-        from src.gymchallenge.storage_json import load_list
-        from src.gymchallenge.storage_ops import append_row
-        from src.gymchallenge.models import Cycle
 
         ui_tz = get_ui_timezone()
 
@@ -365,14 +350,6 @@ def reports_page():
             flash("Unsupported report type.", "error")
             return redirect(url_for("admin.reports_page"))
 
-        from datetime import datetime
-        from flask import Response
-
-        from src.gymchallenge.report_service import(
-            generate_cycle_report,
-            render_report_csv,
-        )
-
         ui_tz = get_ui_timezone()
 
         try:
@@ -407,16 +384,6 @@ def reports_page():
 @admin_bp.route("/admin/system", methods=["GET", "POST"])
 def system_page():
     """Render and process the admin system page."""
-    from datetime import datetime
-    from src.gymchallenge.data_paths import data_path
-    from src.gymchallenge.storage_json import load_list, save_list
-    from src.gymchallenge.id_ops import new_system_event_id
-    from src.gymchallenge.storage_ops import append_row
-    from src.gymchallenge.participant_store import (
-        archive_participant_row,
-        restore_participant_row,
-    )
-
     action = request.form.get("action", "").strip()
 
     if action == "reset_dataset":
@@ -425,10 +392,6 @@ def system_page():
         if reset_confirmation != "RESET":
             flash("Dataset reset cancelled. Type RESET exactly to confirm.", "error")
             return redirect(url_for("admin.system_page"))
-
-        from datetime import datetime
-        from src.gymchallenge.id_ops import new_system_event_id
-        from src.gymchallenge.storage_json import save_list
 
         timestamp = datetime.now().astimezone().isoformat()
 
