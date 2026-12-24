@@ -3,6 +3,7 @@ from zoneinfo import ZoneInfo
 
 from .models import Cycle, Membership, Submission
 from .scoring_time import score_day_for_timestamp
+from .scoring_rules import daily_points_in_range
 from .membership_ops import is_membership_eligible_at
 from .cycle_rules import score_day_in_cycle
 
@@ -27,7 +28,7 @@ def has_duplicate_submission(
     return False
 
 def validate_submission_points(points: int) -> None:
-    if points < -3 or points > 5:
+    if not daily_points_in_range(points):
         raise SubmissionValidationError(
             code="invalid_points",
             message="Points must be between -3 and 5",

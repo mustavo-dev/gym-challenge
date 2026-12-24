@@ -452,6 +452,15 @@ class UiAlphaRegressionTests(unittest.TestCase):
 
     def test_correction_rejects_non_member_for_matching_cycle(self) -> None:
         """A correction must not be written for a participant outside the cycle."""
+        cycle = Cycle(
+            cycle_id="spring26",
+            name="Spring 2026",
+            start_day=date(2026, 3, 10),
+            end_day=date(2026, 3, 30),
+            created_at=datetime(2026, 3, 10, 19, 00, tzinfo=BERLIN),
+            active=True,
+        )
+
         with patch(
             "src.ui.routes.admin_routes.find_cycle_id_for_score_day",
             return_value="spring26",
@@ -462,11 +471,22 @@ class UiAlphaRegressionTests(unittest.TestCase):
             "src.gymchallenge.storage_json.load_list",
             return_value=[],
         ), patch(
+            "src.gymchallenge.loaders.load_cycles",
+            return_value=[cycle],
+        ),patch(
             "src.gymchallenge.id_ops.new_correction_id",
             return_value="cor-001",
         ) as mock_new_correction_id, patch(
             "src.gymchallenge.storage_ops.append_row",
-        ) as mock_append_row:
+        ) as mock_append_row, patch(
+            "src.gymchallenge.correction_service.data_path",
+            return_value="/tmp/corrections.json",
+        ) as mock_service_data_path, patch(
+            "src.gymchallenge.correction_service.new_correction_id",
+            return_value="cor-001",
+        ) as mock_service_new_correction_id, patch(
+            "src.gymchallenge.correction_service.append_row",
+        ) as mock_service_append_row:
             response = self.client.post(
                 "/admin/corrections",
                 data={
@@ -480,6 +500,202 @@ class UiAlphaRegressionTests(unittest.TestCase):
         self.assertEqual(response.status_code, 302)
         mock_new_correction_id.assert_not_called()
         mock_append_row.assert_not_called()
+        mock_service_data_path.assert_not_called()
+        mock_service_new_correction_id.assert_not_called()
+        mock_service_append_row.assert_not_called()
+
+        with self.client.session_transaction() as session:
+            self.assertIn(
+                ("error", "Participant is not a member of the specified cycle."),
+                session["_flashes"],
+            )
+
+    def test_correction_rejects_open_score_day(self) -> None:
+        cycle = Cycle(
+            cycle_id="spring26",
+            name="Spring 2026",
+            start_day=date(2026, 3, 10),
+            end_day=date(2026, 3, 30),
+            created_at=datetime(2026, 3, 10, 19, 00, tzinfo=BERLIN),
+            active=True,
+        )
+
+        membership = Membership(
+            cycle_id="spring26",
+            participant_id="frank-test-01",
+            active_in_cycle=True,
+            joined_at=datetime(2026, 3, 10, 20, 00, tzinfo=BERLIN),
+            left_at=None,
+            inactive_reason=None,
+            inactive_effective_score_day=None,
+        )
+
+        fake_now = datetime(2026, 3, 18, 11, 59, tzinfo=BERLIN)
+
+        self.app.config["GYM_TIMEZONE"] = "Europe/Berlin"
+
+        with freeze_time(
+            fake_now,
+            "datetime.datetime",
+        ), patch(
+            "src.ui.routes.admin_routes.find_cycle_id_for_score_day",
+            return_value="spring26",
+        ), patch(
+            "src.gymchallenge.data_paths.data_path",
+            return_value="/tmp/mock.json",
+        ), patch(
+            "src.gymchallenge.storage_json.load_list",
+            return_value=[
+                {
+                    "cycle_id": "spring26",
+                    "participant_id": "frank-test-01",
+                }
+            ],
+        ), patch(
+            "src.gymchallenge.loaders.load_cycles",
+            return_value=[cycle],
+        ),patch(
+            "src.gymchallenge.id_ops.new_correction_id",
+            return_value="cor-001",
+        ) as mock_new_correction_id, patch(
+            "src.gymchallenge.storage_ops.append_row",
+        ) as mock_append_row, patch(
+            "src.gymchallenge.correction_service.data_path",
+            return_value="/tmp/corrections.json",
+        ) as mock_service_data_path, patch(
+            "src.gymchallenge.correction_service.new_correction_id",
+            return_value="cor-001",
+        ) as mock_service_new_correction_id, patch(
+            "src.gymchallenge.correction_service.append_row",
+        ) as mock_service_append_row, patch(
+            "src.gymchallenge.loaders.load_memberships",
+            return_value=[membership]
+        ):
+            response = self.client.post(
+                "/admin/corrections",
+                data={
+                    "participant_id": "frank-test-01",
+                    "score_day": "2026-03-17",
+                    "new_points": "2",
+                    "reason": "alpha regression",
+                },
+            )
+
+        self.assertEqual(response.status_code, 302)
+        mock_new_correction_id.assert_not_called()
+        mock_append_row.assert_not_called()
+        mock_service_data_path.assert_not_called()
+        mock_service_new_correction_id.assert_not_called()
+        mock_service_append_row.assert_not_called()
+
+        with self.client.session_transaction() as session:
+            self.assertIn(
+                ("error", "Corrections may only be applied to completed score days."),
+                session["_flashes"],
+            )
+
+    def test_correction_records_valid_correction(self) -> None:
+        cycle = Cycle(
+            cycle_id="spring26",
+            name="Spring 2026",
+            start_day=date(2026, 3, 10),
+            end_day=date(2026, 3, 30),
+            created_at=datetime(2026, 3, 10, 19, 00, tzinfo=BERLIN),
+            active=True,
+        )
+
+        membership = Membership(
+            cycle_id="spring26",
+            participant_id="frank-test-01",
+            active_in_cycle=True,
+            joined_at=datetime(2026, 3, 10, 20, 00, tzinfo=BERLIN),
+            left_at=None,
+            inactive_reason=None,
+            inactive_effective_score_day=None,
+        )
+
+        fake_now = datetime(2026, 3, 18, 12, 00, tzinfo=BERLIN)
+
+        self.app.config["GYM_TIMEZONE"] = "Europe/Berlin"
+
+        expected_row = dict(
+            correction_id="cor-001",
+            cycle_id="spring26",
+            participant_id="frank-test-01",
+            score_day="2026-03-17",
+            new_points=int(2),
+            reason="alpha regression",
+            created_at=fake_now.isoformat(),
+            admin="test-admin",
+        )
+
+        with freeze_time(
+            fake_now,
+            "datetime.datetime",
+        ), patch(
+            "src.ui.routes.admin_routes.find_cycle_id_for_score_day",
+            return_value="spring26",
+        ), patch(
+            "src.gymchallenge.data_paths.data_path",
+            return_value="/tmp/mock.json",
+        ), patch(
+            "src.gymchallenge.storage_json.load_list",
+            return_value=[
+                {
+                    "cycle_id": "spring26",
+                    "participant_id": "frank-test-01",
+                }
+            ],
+        ), patch(
+            "src.gymchallenge.loaders.load_cycles",
+            return_value=[cycle],
+        ),patch(
+            "src.gymchallenge.id_ops.new_correction_id",
+            return_value="cor-001",
+        ) as mock_new_correction_id, patch(
+            "src.gymchallenge.storage_ops.append_row",
+        ) as mock_append_row, patch(
+            "src.gymchallenge.correction_service.data_path",
+            return_value="/tmp/corrections.json",
+        ) as mock_service_data_path, patch(
+            "src.gymchallenge.correction_service.new_correction_id",
+            return_value="cor-001",
+        ) as mock_service_new_correction_id, patch(
+            "src.gymchallenge.correction_service.append_row",
+        ) as mock_service_append_row, patch(
+            "src.gymchallenge.loaders.load_memberships",
+            return_value=[membership]
+        ), patch(
+            "src.ui.routes.admin_routes.get_admin_actor_name",
+            return_value="test-admin",
+        ):
+            response = self.client.post(
+                "/admin/corrections",
+                data={
+                    "participant_id": "frank-test-01",
+                    "score_day": "2026-03-17",
+                    "new_points": "2",
+                    "reason": "alpha regression",
+                },
+            )
+
+        self.assertEqual(response.status_code, 302)
+
+        mock_new_correction_id.assert_not_called()
+        mock_append_row.assert_not_called()
+
+        mock_service_data_path.assert_called_once_with("corrections.json")
+        mock_service_new_correction_id.assert_called_once_with()
+        mock_service_append_row.assert_called_once_with(
+            "/tmp/corrections.json",
+            expected_row,
+        )
+
+        with self.client.session_transaction() as session:
+            self.assertIn(
+                ("success", "Correction added for participant."),
+                session["_flashes"],
+            )
 
     def test_leaderboard_report_exports_standard_csv(self) -> None:
         """Leaderboard CSV should use the standard four-column format"""

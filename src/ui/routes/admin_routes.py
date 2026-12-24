@@ -188,11 +188,11 @@ def corrections_page():
 
         from datetime import date, datetime
 
-        from src.gymchallenge.id_ops import new_correction_id
         from src.gymchallenge.storage_json import load_list
-        from src.gymchallenge.storage_ops import append_row
         from src.gymchallenge.data_paths import data_path
-        from src.gymchallenge.membership_store import find_membership_index
+        from src.gymchallenge.loaders import load_memberships, load_cycles
+        from src.gymchallenge.correction_ops import CorrectionValidationError
+        from src.gymchallenge.correction_service import record_correction
 
         ui_tz = get_ui_timezone()
 
@@ -213,32 +213,29 @@ def corrections_page():
             flash("No matching cycle found for that score day.", "error")
             return redirect(url_for("admin.corrections_page"))
 
-        membership_rows = load_list(data_path("memberships.json"))
-        membership_index = find_membership_index(
-            membership_rows,
-            cycle_id=cycle_id,
-            participant_id=participant_id,
-        )
-        if membership_index is None:
-            flash("Selected participant is not a member of the relevant cycle.", "error")
+        memberships = load_memberships(load_list(data_path("memberships.json")))
+        cycles = load_cycles(load_list(data_path("cycles.json")))
+
+        created_at = datetime.now(ui_tz)
+
+        try:
+            record_correction(
+                cycle_id=cycle_id,
+                participant_id=participant_id,
+                score_day=score_day_date,
+                new_points=new_points,
+                reason=reason,
+                created_at=created_at,
+                memberships=memberships,
+                cycles=cycles,
+                tz=ui_tz,
+                admin=get_admin_actor_name(),
+            )
+        except CorrectionValidationError as exc:
+            flash(str(exc), "error")
             return redirect(url_for("admin.corrections_page"))
 
-        correction_id = new_correction_id()
-
-        row = {
-            "correction_id": correction_id,
-            "cycle_id": cycle_id,
-            "participant_id": participant_id,
-            "score_day": score_day_date.isoformat(),
-            "new_points": new_points,
-            "reason": reason,
-            "created_at": datetime.now(ui_tz).isoformat(),
-            "admin": get_admin_actor_name(),
-        }
-
-        append_row(data_path("corrections.json"), row)
-
-        flash(f"Correction added for participant.", "success")
+        flash("Correction added for participant.", "success")
         return redirect(url_for("admin.corrections_page"))
 
     corrections = get_corrections_for_list()

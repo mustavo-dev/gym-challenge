@@ -20,8 +20,9 @@ from src.gymchallenge.cycle_ops import build_cycle_id, build_cycle_name, has_cyc
 from src.gymchallenge.cycle_timeline import cycle_status, cycle_overlaps_existing, cycle_window_start, cycle_window_end
 from src.gymchallenge.cycle_store import find_cycle_row
 from src.gymchallenge.demo_data_generator import generate_demo_participants, generate_demo_memberships, generate_demo_submissions
-from src.gymchallenge.loaders import load_memberships, load_cycles, load_submissions, load_corrections, load_membership_events
+from src.gymchallenge.loaders import load_memberships, load_cycles, load_submissions, load_corrections
 from src.gymchallenge.submission_service import record_submission
+from src.gymchallenge.correction_service import record_correction
 from src.gymchallenge.submission_ops import filter_valid_submissions
 from src.gymchallenge.report_service import(
     generate_cycle_report,
@@ -153,24 +154,24 @@ def cmd_correction_add(args: argparse.Namespace) -> int:
     points = int(args.points)
     reason = args.reason.strip()
 
-    if points < -3 or points > 5:
-        raise ValueError("points must be between -3 and 5")
+    created_at = datetime.now(RUNTIME_TZ)
 
-    if not reason:
-        raise ValueError("reason is required")
+    memberships = load_memberships(load_list(data_path("memberships.json")))
+    cycles = load_cycles(load_list(data_path("cycles.json")))
 
-    row = {
-        "correction_id": new_correction_id(),
-        "cycle_id": cycle_id,
-        "participant_id": participant_id,
-        "score_day": score_day.isoformat(),
-        "new_points": points,
-        "reason": reason,
-        "created_at": datetime.now(RUNTIME_TZ).isoformat(),
-        "admin": RUNTIME_ADMIN_NAME,
-    }
+    row = record_correction(
+        cycle_id=cycle_id,
+        participant_id=participant_id,
+        score_day=score_day,
+        new_points=points,
+        reason=reason,
+        created_at=created_at,
+        memberships=memberships,
+        cycles=cycles,
+        tz=RUNTIME_TZ,
+        admin=RUNTIME_ADMIN_NAME,
+    )
 
-    append_row(data_path("corrections.json"), row)
     print(f"Added correction: {row['correction_id']} participant={participant_id} day={row['score_day']} points={points}")
     return 0
 
