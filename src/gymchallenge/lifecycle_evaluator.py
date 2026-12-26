@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 from datetime import date, time, timedelta
+
+from .models import MembershipEvent
 from .scoring_time import(
     first_eligible_score_day,
     last_eligible_score_day,
@@ -19,7 +21,28 @@ def evaluate_lifecycle(
     cycle_end,
     as_of,
     tz,
+    events: list[MembershipEvent] | None = None,
 ):
+    """
+    Reconstruct automatic lifecycle transitions for a cycle membership.
+
+    Evaluates score days chronologically using participation history,
+    membership eligibility boundaries, and the supplied evaluation timestamp.
+
+    Relevant historical manual inactivity and reactivation events are
+    applied before evaluating daily participation. Manual transitions
+    reset the consecutive missed-day streak.
+
+    Automatically generated historical events are not used to determine
+    new automatic transitions. Automatic transitions are reconstructed
+    from the supplied participation history and manual events.
+
+    Incomplete score days do not contribute to missed-day streaks.
+    Transitions are restricted to the membership's eligible cycle period.
+
+    Returns a chronological list of automatic lifecycle transitions
+    without modifying or persisting any data.
+    """
     transitions = []
 
     if as_of < membership.joined_at:
@@ -27,6 +50,27 @@ def evaluate_lifecycle(
 
     active = True
     missed_streak = 0
+
+    manual_events = []
+
+    for event in events or []:
+        if (
+            event.cycle_id == membership.cycle_id
+            and event.participant_id == membership.participant_id
+            and event.event_type in {"manual_inactive", "manual_reactivate"}
+            and event.created_at <= as_of
+        ):
+            manual_events.append(event)
+
+    manual_events.sort(
+        key=lambda event: (
+            event.effective_score_day,
+            event.event_type == "manual_reactivate",
+            event.created_at,
+        )
+    )
+
+    event_idx = 0
 
     per_day = daily.get(membership.participant_id, {})
 
@@ -56,6 +100,19 @@ def evaluate_lifecycle(
     d = max(joined_sd, cycle_start)
 
     while d <= last_day_to_visit:
+        while (
+            event_idx < len(manual_events)
+            and manual_events[event_idx].effective_score_day <= d
+        ):
+            event = manual_events[event_idx]
+
+            if event.event_type == "manual_inactive":
+                active = False
+            elif event.event_type == "manual_reactivate":
+                active = True
+
+            missed_streak = 0
+            event_idx += 1
         day_score = per_day.get(d)
 
         if day_score is not None and day_score.participated:

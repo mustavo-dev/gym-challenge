@@ -2,7 +2,7 @@ import unittest
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
-from src.gymchallenge.models import Membership
+from src.gymchallenge.models import Membership, MembershipEvent
 from src.gymchallenge.scoring_engine import DailyScore
 from src.gymchallenge.lifecycle_evaluator import evaluate_lifecycle
 
@@ -693,6 +693,297 @@ class TestLifecycleEvaluator(unittest.TestCase):
             ))
 
         self.assertEqual(actual_transitions, expected_transitions)
+
+    def test_respects_manual_inactive_event(self):
+        manual_inactive_event = MembershipEvent(
+            event_id="e1",
+            cycle_id="c1",
+            participant_id="p1",
+            event_type="manual_inactive",
+            effective_score_day=date(2026, 3, 3),
+            reason="Administrative inactivity",
+            created_at=datetime(2026, 3, 3, 12, 00, tzinfo=BERLIN),
+            actor="test-admin"
+        )
+
+        cycle_start = date(2026, 3, 1)
+        cycle_end = date(2026, 3, 14)
+        as_of = datetime(2026, 3, 7, 12, 00, tzinfo=BERLIN)
+
+        membership = Membership(
+            cycle_id="c1",
+            participant_id="p1",
+            active_in_cycle=True,
+            joined_at=datetime(2026, 3, 1, 19, 00, tzinfo=BERLIN),
+            left_at=None,
+            inactive_reason=None,
+            inactive_effective_score_day=None,
+        )
+
+        transitions = evaluate_lifecycle(
+            membership=membership,
+            daily={},
+            cycle_start=cycle_start,
+            cycle_end=cycle_end,
+            as_of=as_of,
+            tz=BERLIN,
+            events=[manual_inactive_event],
+        )
+
+        self.assertEqual(transitions, [])
+
+    def test_respects_manual_reactivate_event(self):
+        manual_inactive_event = MembershipEvent(
+            event_id="e1",
+            cycle_id="c1",
+            participant_id="p1",
+            event_type="manual_inactive",
+            effective_score_day=date(2026, 3, 2),
+            reason="Administrative inactivity",
+            created_at=datetime(2026, 3, 2, 12, 00, tzinfo=BERLIN),
+            actor="test-admin"
+        )
+
+        manual_reactivate_event = MembershipEvent(
+            event_id="e2",
+            cycle_id="c1",
+            participant_id="p1",
+            event_type="manual_reactivate",
+            effective_score_day=date(2026, 3, 4),
+            reason="Administrative reactivation",
+            created_at=datetime(2026, 3, 4, 12, 00, tzinfo=BERLIN),
+            actor="test-admin"
+        )
+
+        cycle_start = date(2026, 3, 1)
+        cycle_end = date(2026, 3, 14)
+        as_of = datetime(2026, 3, 8, 12, 00, tzinfo=BERLIN)
+
+        membership = Membership(
+            cycle_id="c1",
+            participant_id="p1",
+            active_in_cycle=True,
+            joined_at=datetime(2026, 3, 1, 19, 00, tzinfo=BERLIN),
+            left_at=None,
+            inactive_reason=None,
+            inactive_effective_score_day=None,
+        )
+
+        transitions = evaluate_lifecycle(
+            membership=membership,
+            daily={},
+            cycle_start=cycle_start,
+            cycle_end=cycle_end,
+            as_of=as_of,
+            tz=BERLIN,
+            events=[manual_inactive_event, manual_reactivate_event],
+        )
+
+        self.assertEqual(len(transitions), 1)
+        self.assertEqual(transitions[0].participant_id, "p1")
+        self.assertEqual(transitions[0].event_type, "auto_inactive")
+        self.assertEqual(
+            transitions[0].effective_score_day,
+            date(2026, 3, 8),
+        )
+
+    def test_ignores_unrelated_manual_events(self):
+        manual_inactive_event_p2 = MembershipEvent(
+            event_id="e1",
+            cycle_id="c1",
+            participant_id="p2",
+            event_type="manual_inactive",
+            effective_score_day=date(2026, 3, 3),
+            reason="Administrative inactivity",
+            created_at=datetime(2026, 3, 3, 12, 00, tzinfo=BERLIN),
+            actor="test-admin"
+        )
+
+        manual_inactive_event_c2 = MembershipEvent(
+            event_id="e2",
+            cycle_id="c2",
+            participant_id="p1",
+            event_type="manual_inactive",
+            effective_score_day=date(2026, 3, 3),
+            reason="Administrative inactivity",
+            created_at=datetime(2026, 3, 3, 12, 00, tzinfo=BERLIN),
+            actor="test-admin"
+        )
+
+        cycle_start = date(2026, 3, 1)
+        cycle_end = date(2026, 3, 14)
+        as_of = datetime(2026, 3, 7, 12, 00, tzinfo=BERLIN)
+
+        membership = Membership(
+            cycle_id="c1",
+            participant_id="p1",
+            active_in_cycle=True,
+            joined_at=datetime(2026, 3, 1, 19, 00, tzinfo=BERLIN),
+            left_at=None,
+            inactive_reason=None,
+            inactive_effective_score_day=None,
+        )
+
+        transitions = evaluate_lifecycle(
+            membership=membership,
+            daily={},
+            cycle_start=cycle_start,
+            cycle_end=cycle_end,
+            as_of=as_of,
+            tz=BERLIN,
+            events=[manual_inactive_event_p2, manual_inactive_event_c2],
+        )
+
+        self.assertEqual(len(transitions), 1)
+        self.assertEqual(transitions[0].participant_id, "p1")
+        self.assertEqual(transitions[0].event_type, "auto_inactive")
+        self.assertEqual(
+            transitions[0].effective_score_day,
+            date(2026, 3, 5),
+        )
+
+    def test_ignores_manual_event_created_after_as_of(self):
+        manual_inactive_event = MembershipEvent(
+            event_id="e1",
+            cycle_id="c1",
+            participant_id="p1",
+            event_type="manual_inactive",
+            effective_score_day=date(2026, 3, 3),
+            reason="Administrative inactivity",
+            created_at=datetime(2026, 3, 8, 12, 00, tzinfo=BERLIN),
+            actor="test-admin"
+        )
+
+        cycle_start = date(2026, 3, 1)
+        cycle_end = date(2026, 3, 14)
+        as_of = datetime(2026, 3, 7, 12, 00, tzinfo=BERLIN)
+
+        membership = Membership(
+            cycle_id="c1",
+            participant_id="p1",
+            active_in_cycle=True,
+            joined_at=datetime(2026, 3, 1, 19, 00, tzinfo=BERLIN),
+            left_at=None,
+            inactive_reason=None,
+            inactive_effective_score_day=None,
+        )
+
+        transitions = evaluate_lifecycle(
+            membership=membership,
+            daily={},
+            cycle_start=cycle_start,
+            cycle_end=cycle_end,
+            as_of=as_of,
+            tz=BERLIN,
+            events=[manual_inactive_event],
+        )
+
+        self.assertEqual(len(transitions), 1)
+        self.assertEqual(transitions[0].participant_id, "p1")
+        self.assertEqual(transitions[0].event_type, "auto_inactive")
+        self.assertEqual(
+            transitions[0].effective_score_day,
+            date(2026, 3, 5),
+        )
+
+    def test_manual_reactivation_takes_precedence_on_same_day(self):
+        manual_inactive_event = MembershipEvent(
+            event_id="e1",
+            cycle_id="c1",
+            participant_id="p1",
+            event_type="manual_inactive",
+            effective_score_day=date(2026, 3, 3),
+            reason="Administrative inactivity",
+            created_at=datetime(2026, 3, 3, 12, 00, tzinfo=BERLIN),
+            actor="test-admin"
+        )
+
+        manual_reactivate_event = MembershipEvent(
+            event_id="e2",
+            cycle_id="c1",
+            participant_id="p1",
+            event_type="manual_reactivate",
+            effective_score_day=date(2026, 3, 3),
+            reason="Administrative reactivation",
+            created_at=datetime(2026, 3, 3, 12, 00, tzinfo=BERLIN),
+            actor="test-admin"
+        )
+
+        cycle_start = date(2026, 3, 1)
+        cycle_end = date(2026, 3, 14)
+        as_of = datetime(2026, 3, 7, 12, 00, tzinfo=BERLIN)
+
+        membership = Membership(
+            cycle_id="c1",
+            participant_id="p1",
+            active_in_cycle=True,
+            joined_at=datetime(2026, 3, 1, 19, 00, tzinfo=BERLIN),
+            left_at=None,
+            inactive_reason=None,
+            inactive_effective_score_day=None,
+        )
+
+        transitions = evaluate_lifecycle(
+            membership=membership,
+            daily={},
+            cycle_start=cycle_start,
+            cycle_end=cycle_end,
+            as_of=as_of,
+            tz=BERLIN,
+            events=[manual_reactivate_event, manual_inactive_event],
+        )
+
+        self.assertEqual(len(transitions), 1)
+        self.assertEqual(transitions[0].participant_id, "p1")
+        self.assertEqual(transitions[0].event_type, "auto_inactive")
+        self.assertEqual(
+            transitions[0].effective_score_day,
+            date(2026, 3, 7),
+        )
+
+    def test_reconstructs_automatic_transitions_independently(self):
+        auto_inactive_event = MembershipEvent(
+            event_id="e1",
+            cycle_id="c1",
+            participant_id="p1",
+            event_type="auto_inactive",
+            effective_score_day=date(2026, 3, 3),
+            reason="4 consecutive missed days",
+            created_at=datetime(2026, 3, 2, 12, 00, tzinfo=BERLIN),
+            actor="system"
+        )
+
+        cycle_start = date(2026, 3, 1)
+        cycle_end = date(2026, 3, 14)
+        as_of = datetime(2026, 3, 8, 12, 00, tzinfo=BERLIN)
+
+        membership = Membership(
+            cycle_id="c1",
+            participant_id="p1",
+            active_in_cycle=True,
+            joined_at=datetime(2026, 3, 1, 19, 00, tzinfo=BERLIN),
+            left_at=None,
+            inactive_reason=None,
+            inactive_effective_score_day=None,
+        )
+
+        transitions = evaluate_lifecycle(
+            membership=membership,
+            daily={},
+            cycle_start=cycle_start,
+            cycle_end=cycle_end,
+            as_of=as_of,
+            tz=BERLIN,
+            events=[auto_inactive_event],
+        )
+
+        self.assertEqual(len(transitions), 1)
+        self.assertEqual(transitions[0].participant_id, "p1")
+        self.assertEqual(transitions[0].event_type, "auto_inactive")
+        self.assertEqual(
+            transitions[0].effective_score_day,
+            date(2026, 3, 5),
+        )
 
 if __name__ == "__main__":
     unittest.main()
