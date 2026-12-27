@@ -1,11 +1,18 @@
-from datetime import datetime
+"""Shared lifecycle evaluation, reconciliation, and persistence services."""
+from datetime import datetime, timedelta
 from dataclasses import replace
+from typing import Any
 from zoneinfo import ZoneInfo
 
+from .data_paths import data_path
 from .models import Cycle, Membership, Submission, MembershipEvent
 from .lifecycle_evaluator import LifecycleTransition, evaluate_lifecycle
+from .loaders import load_memberships, load_submissions, load_membership_events
 from .submission_ops import filter_valid_submissions
 from .scoring_engine import apply_auto_inactive, compute_daily_scores, reactivate_member
+from .scoring_time import last_completed_score_day
+from .storage_json import load_list, save_list
+from .system_event_ops import append_missing_lifecycle_events
 
 def collect_lifecycle_transitions(
     cycle: Cycle,
@@ -15,7 +22,15 @@ def collect_lifecycle_transitions(
     as_of: datetime,
     tz: ZoneInfo,
 ) -> list[LifecycleTransition]:
+    """
+    Reconstruct automatic lifecycle transitions for the selected cycle.
 
+    Validate participant submissions and evaluate eligible membership
+    history using the supplied timestamp, timezone, and manual events.
+
+    Return chronologically ordered transitions without modifying or
+    persisting the supplied data.
+    """
     cycle_memberships = [
         membership
         for membership in memberships
@@ -75,10 +90,47 @@ def reconcile_membership_state(
     as_of: datetime,
     tz: ZoneInfo,
 ) -> Membership:
+    """
+    Reconstruct membership state from lifecycle transitions and manual events.
 
+    Automatic transitions must be prevalidated for the membership's
+    cycle and evaluation timestamp. Manual events are filtered by
+    membership identity, creation time, and effective score day.
+
+    Reconcile derived inactivity state without modifying the original
+    membership or supplied event and transition collections.
+
+    Raise ValueError when persisted manual inactivity has no matching
+    membership event.
+    """
     updated_membership = membership
 
+    if (
+        not membership.active_in_cycle
+        and membership.inactive_reason == "manual"
+    ):
+        has_manual_event = any(
+            event.cycle_id == membership.cycle_id
+            and event.participant_id == membership.participant_id
+            and event.event_type == "manual_inactive"
+            and event.effective_score_day == membership.inactive_effective_score_day
+            for event in events
+        )
+
+        if not has_manual_event:
+            raise ValueError("Manual inactivity event not found")
+
+    if membership.inactive_reason in {"auto", "manual"}:
+        updated_membership = replace(
+            membership,
+            active_in_cycle=True,
+            inactive_reason=None,
+            inactive_effective_score_day=None,
+        )
+
     combined_transitions = list(transitions)
+
+    effective_day_limit = last_completed_score_day(as_of, tz) + timedelta(days=1)
 
     for event in events:
         if (
@@ -86,6 +138,7 @@ def reconcile_membership_state(
             and event.participant_id == membership.participant_id
             and event.event_type in {"manual_inactive", "manual_reactivate"}
             and event.created_at <= as_of
+            and event.effective_score_day <= effective_day_limit
         ):
             combined_transitions.append(
                 LifecycleTransition(
@@ -95,8 +148,18 @@ def reconcile_membership_state(
                 )
             )
 
+    event_priority = {
+        "auto_inactive": 0,
+        "manual_inactive": 1,
+        "manual_reactivate": 2,
+        "auto_reactivate_submission": 3,
+    }
+
     combined_transitions.sort(
-        key=lambda transition: transition.effective_score_day
+        key=lambda transition: (
+            transition.effective_score_day,
+            event_priority.get(transition.event_type, 4),
+        )
     )
 
     for transition in combined_transitions:
@@ -123,3 +186,81 @@ def reconcile_membership_state(
             )[0]
 
     return updated_membership
+
+def reconcile_cycle_lifecycle(
+    cycle: Cycle,
+    as_of: datetime,
+    tz: ZoneInfo,
+) -> list[dict[str, Any]]:
+    """
+    Reconcile and persist lifecycle history for the selected cycle.
+
+    Reconstruct automatic transitions, reconcile membership state,
+    and append missing lifecycle events before saving changed
+    membership rows.
+
+    Preserve unrelated cycle data and avoid duplicate lifecycle events
+    during sequential reconciliation.
+
+    Return only newly persisted lifecycle event rows.
+    """
+    memberships_path = data_path("memberships.json")
+    events_path = data_path("membership_events.json")
+
+    membership_rows = load_list(memberships_path)
+    event_rows = load_list(events_path)
+
+    memberships = load_memberships(membership_rows)
+    submissions = load_submissions(
+        load_list(data_path("submissions.json"))
+    )
+    events = load_membership_events(event_rows)
+
+    transitions = collect_lifecycle_transitions(
+        cycle=cycle,
+        memberships=memberships,
+        submissions=submissions,
+        events=events,
+        as_of=as_of,
+        tz=tz,
+    )
+
+    memberships_changed = False
+
+    for row, membership in zip(membership_rows, memberships):
+        if membership.cycle_id != cycle.cycle_id:
+            continue
+
+        updated_membership = reconcile_membership_state(
+            membership=membership,
+            transitions=transitions,
+            events=events,
+            as_of=as_of,
+            tz=tz,
+        )
+
+        if updated_membership == membership:
+            continue
+
+        row["active_in_cycle"] = updated_membership.active_in_cycle
+        row["inactive_reason"] = updated_membership.inactive_reason
+        row["inactive_effective_score_day"] = (
+            updated_membership.inactive_effective_score_day.isoformat()
+            if updated_membership.inactive_effective_score_day is not None
+            else None
+        )
+
+        memberships_changed = True
+
+    written = append_missing_lifecycle_events(
+        path=events_path,
+        existing_rows=event_rows,
+        cycle_id=cycle.cycle_id,
+        transitions=transitions,
+        created_at=as_of,
+    )
+
+    if memberships_changed:
+        save_list(memberships_path, membership_rows)
+
+    return written
