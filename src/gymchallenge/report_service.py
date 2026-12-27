@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from .models import Cycle
+from .models import Cycle, MembershipEvent
 from .cycle_timeline import cycle_status
 from .display_names import build_display_name_map
 from .scoring_time import score_day_for_timestamp, last_completed_score_day
@@ -16,6 +16,11 @@ from .scoring_engine import compute_daily_scores, build_leaderboard
 from .submission_ops import filter_valid_submissions
 from .data_paths import data_path
 from .storage_json import load_list
+from .lifecycle_service import(
+    collect_lifecycle_transitions,
+    reconcile_cycle_lifecycle,
+    reconcile_membership_state,
+)
 from .loaders import(
     load_cycles,
     load_memberships,
@@ -159,9 +164,50 @@ def build_cycle_report(
         pending_score_day=pending_score_day,
     )
 
-    leaderboard = build_leaderboard(
+    lifecycle_transitions = collect_lifecycle_transitions(
+        cycle=cycle,
         memberships=cycle_memberships,
-        membership_events=cycle_membership_events,
+        submissions=valid_submissions,
+        events=cycle_membership_events,
+        as_of=as_of,
+        tz=tz,
+    )
+
+    reconciled_memberships = [
+        reconcile_membership_state(
+            membership=membership,
+            transitions=lifecycle_transitions,
+            events=cycle_membership_events,
+            as_of=as_of,
+            tz=tz,
+        )
+        for membership in cycle_memberships
+    ]
+
+    reconstructed_events = [
+        event
+        for event in cycle_membership_events
+        if event.event_type in {"manual_inactive", "manual_reactivate"}
+        and event.created_at <= as_of
+    ]
+
+    reconstructed_events.extend(
+        MembershipEvent(
+            event_id=f"reconstructed-{index}",
+            cycle_id=cycle_id,
+            participant_id=transition.participant_id,
+            event_type=transition.event_type,
+            effective_score_day=transition.effective_score_day,
+            reason="Reconstructed automatic lifecycle transition",
+            created_at=as_of,
+            actor="system",
+        )
+        for index, transition in enumerate(lifecycle_transitions)
+    )
+
+    leaderboard = build_leaderboard(
+        memberships=reconciled_memberships,
+        membership_events=reconstructed_events,
         tz=tz,
         daily=daily,
         from_day=period.start_day,
@@ -184,6 +230,24 @@ def generate_cycle_report(
         include_inactive: bool = False,
 ) -> ReportResult:
     cycles = load_cycles(load_list(data_path("cycles.json")))
+
+    cycle = next(
+        (c for c in cycles if c.cycle_id == cycle_id),
+        None,
+    )
+
+    if cycle is None:
+        raise ValueError("Cycle not found")
+
+    if cycle_status(cycle, as_of, tz) == "planned":
+        raise ValueError("Cycle has not started")
+
+    reconcile_cycle_lifecycle(
+        cycle=cycle,
+        as_of=as_of,
+        tz=tz,
+    )
+
     memberships = load_memberships(load_list(data_path("memberships.json")))
     membership_events = load_membership_events(load_list(data_path("membership_events.json")))
     submissions = load_submissions(load_list(data_path("submissions.json")))

@@ -7,9 +7,10 @@ from flask import Blueprint, Response, flash, redirect, render_template, request
 from src.gymchallenge.correction_ops import CorrectionValidationError
 from src.gymchallenge.correction_service import record_correction
 from src.gymchallenge.cycle_ops import build_cycle_id, build_cycle_name, has_cycle_id
-from src.gymchallenge.cycle_timeline import cycle_overlaps_existing
+from src.gymchallenge.cycle_timeline import cycle_overlaps_existing, cycle_status
 from src.gymchallenge.data_paths import data_path
 from src.gymchallenge.id_ops import new_system_event_id
+from src.gymchallenge.lifecycle_service import reconcile_cycle_lifecycle
 from src.gymchallenge.loaders import load_memberships, load_cycles
 from src.gymchallenge.membership_store import find_membership_index
 from src.gymchallenge.models import Cycle
@@ -31,6 +32,20 @@ from src.ui.services.participant_admin_service import (
     get_all_participant_choices_for_system,
 )
 from src.ui.services.submission_ui_service import get_submissions_for_list, filter_and_sort_submissions_for_view
+
+def _reconcile_started_cycles(as_of, tz) -> None:
+    """Reconcile active and closed cycles before administrative access."""
+    cycles = load_cycles(load_list(data_path("cycles.json")))
+
+    for cycle in cycles:
+        if cycle_status(cycle, as_of, tz) == "planned":
+            continue
+
+        reconcile_cycle_lifecycle(
+            cycle=cycle,
+            as_of=as_of,
+            tz=tz,
+        )
 
 admin_bp = Blueprint(
     "admin",
@@ -136,6 +151,13 @@ def memberships_page():
         return redirect(url_for("admin.memberships_page"))
 
     membership_filter = request.args.get("membership_filter", "all").strip()
+
+    ui_tz = get_ui_timezone()
+
+    _reconcile_started_cycles(
+        as_of=datetime.now(ui_tz),
+        tz=ui_tz,
+    )
 
     memberships = get_memberships_for_list()
     memberships = filter_memberships_for_view(memberships, membership_filter)

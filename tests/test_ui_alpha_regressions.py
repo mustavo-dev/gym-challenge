@@ -43,6 +43,20 @@ class UiAlphaRegressionTests(unittest.TestCase):
         self.app.config["TESTING"] = True
         self.client = self.app.test_client()
 
+        lifecycle_patch = patch(
+            "src.ui.routes.participant_routes.reconcile_cycle_lifecycle",
+            return_value=[],
+        )
+        self.mock_reconcile_lifecycle = lifecycle_patch.start()
+        self.addCleanup(lifecycle_patch.stop)
+
+        report_lifecycle_patch = patch(
+            "src.gymchallenge.report_service.reconcile_cycle_lifecycle",
+            return_value=[],
+        )
+        self.mock_reconcile_report_lifecycle = report_lifecycle_patch.start()
+        self.addCleanup(report_lifecycle_patch.stop)
+
     def test_submit_rejects_invalid_window_when_score_day_is_none(self) -> None:
         """An invalid scoring-window submission must not be written to storage."""
         fake_now = datetime(2026, 3, 16, 12, 00, tzinfo=BERLIN)
@@ -1311,112 +1325,153 @@ class UiAlphaRegressionTests(unittest.TestCase):
             [valid_submission],
         )
         csv_text = response.data.decode("utf-8")
+        # Four missed days, one inactive day, and three reactivation points.
         self.assertEqual(csv_text.splitlines(), [
             'Rank,Participant ID,Display Name,Total Points',
-            '1,walker-luke-01,"Walker, Luke",-12'])
+            '1,walker-luke-01,"Walker, Luke",-9'])
 
-    def test_lifecycle_processing_uses_valid_submissions_only(self):
-        from src.ui.routes.participant_routes import _run_auto_inactive_and_reactivate
-
-        selected_cycle = Cycle(
-            cycle_id="spring26",
-            name="spring26",
-            start_day=date(2026, 3, 10),
-            end_day=date(2026, 3, 30),
-            created_at=datetime(2026, 3, 10, 19, 00, tzinfo=BERLIN),
-            active=True,
+    def test_lifecycle_processing_delegates_to_shared_service(self):
+        from src.ui.routes.participant_routes import (
+            _run_auto_inactive_and_reactivate,
         )
 
-        membership = Membership(
-            cycle_id="spring26",
-            participant_id="walker-luke-01",
-            active_in_cycle=True,
-            joined_at=datetime(2026, 3, 10, 20, 0, tzinfo=BERLIN),
-            left_at=None,
-            inactive_reason=None,
-            inactive_effective_score_day=None,
+        fake_now = datetime(
+            2026, 3, 16, 21, 0, tzinfo=BERLIN
         )
 
-        invalid_submission = Submission(
-            submission_id="s1",
-            cycle_id="spring26",
-            participant_id="walker-luke-01",
-            submitted_at=datetime(2026, 3, 15, 20, 30, tzinfo=BERLIN),
-            points=6,
-            source="ui",
+        with patch(
+            "src.ui.routes.participant_routes.reconcile_cycle_lifecycle",
+        ) as mock_reconcile:
+            _run_auto_inactive_and_reactivate(
+                active_cycle=TEST_CYCLE,
+                ui_tz=BERLIN,
+                as_of=fake_now,
+            )
+
+        mock_reconcile.assert_called_once_with(
+            cycle=TEST_CYCLE,
+            as_of=fake_now,
+            tz=BERLIN,
         )
 
-        valid_submission = Submission(
-            submission_id="s2",
-            cycle_id="spring26",
-            participant_id="walker-luke-01",
-            submitted_at=datetime(2026, 3, 15, 21, 00, tzinfo=BERLIN),
-            points=3,
-            source="ui",
+    def test_submit_page_reconciles_lifecycle_on_access(self):
+        fake_now = datetime(2026, 3, 16, 12, 0, tzinfo=BERLIN)
+        self.app.config["GYM_TIMEZONE"] = "Europe/Berlin"
+
+        for active_cycle in (TEST_CYCLE, None):
+            with self.subTest(active_cycle=active_cycle):
+                self.mock_reconcile_lifecycle.reset_mock()
+
+                context = {
+                    "submit_enabled": False,
+                    "active_cycle": active_cycle,
+                    "participant_choices": [],
+                    "cycles": [TEST_CYCLE],
+                    "memberships": [TEST_MEMBERSHIP],
+                    "submit_message": "",
+                }
+
+                with freeze_time(
+                    fake_now,
+                    "datetime.datetime",
+                ), patch(
+                    "src.ui.routes.participant_routes.get_submit_page_context",
+                    return_value=context,
+                ):
+                    response = self.client.get("/submit")
+
+                self.assertEqual(response.status_code, 200)
+
+                if active_cycle is not None:
+                    self.mock_reconcile_lifecycle.assert_called_once_with(
+                        cycle=TEST_CYCLE,
+                        as_of=fake_now,
+                        tz=BERLIN,
+                    )
+                else:
+                    self.mock_reconcile_lifecycle.assert_not_called()
+
+    def test_admin_reconciliation_processes_only_started_cycles(self):
+        from src.ui.routes.admin_routes import _reconcile_started_cycles
+
+        fake_now = datetime(2026, 3, 16, 12, 0, tzinfo=BERLIN)
+
+        closed_cycle = replace(
+            TEST_CYCLE,
+            cycle_id="closed26",
+            start_day=date(2026, 2, 1),
+            end_day=date(2026, 2, 14),
         )
 
-        future_submission = Submission(
-            submission_id="s3",
-            cycle_id="spring26",
-            participant_id="walker-luke-01",
-            submitted_at=datetime(2026, 3, 16, 21, 30, tzinfo=BERLIN),
-            points=5,
-            source="ui",
+        planned_cycle = replace(
+            TEST_CYCLE,
+            cycle_id="planned26",
+            start_day=date(2026, 4, 1),
+            end_day=date(2026, 4, 14),
         )
 
-        fake_now = datetime(2026, 3, 16, 21, 0, tzinfo=BERLIN)
+        with patch(
+            "src.ui.routes.admin_routes.data_path",
+            return_value="/tmp/mock.json",
+        ), patch(
+            "src.ui.routes.admin_routes.load_list",
+            return_value=[],
+        ), patch(
+            "src.ui.routes.admin_routes.load_cycles",
+            return_value=[closed_cycle, TEST_CYCLE, planned_cycle],
+        ), patch(
+            "src.ui.routes.admin_routes.reconcile_cycle_lifecycle",
+        ) as mock_reconcile:
+            _reconcile_started_cycles(
+                as_of=fake_now,
+                tz=BERLIN,
+            )
+
+        self.assertEqual(mock_reconcile.call_count, 2)
+
+        mock_reconcile.assert_any_call(
+            cycle=closed_cycle,
+            as_of=fake_now,
+            tz=BERLIN,
+        )
+
+        mock_reconcile.assert_any_call(
+            cycle=TEST_CYCLE,
+            as_of=fake_now,
+            tz=BERLIN,
+        )
+
+    def test_admin_memberships_reconciles_before_loading_status(self):
+        fake_now = datetime(2026, 3, 16, 12, 0, tzinfo=BERLIN)
+        self.app.config["GYM_TIMEZONE"] = "Europe/Berlin"
 
         with freeze_time(
             fake_now,
-            "datetime.datetime",
+            "src.ui.routes.admin_routes.datetime",
         ), patch(
-            "src.gymchallenge.data_paths.data_path",
-            return_value="/tmp/mock.json",
-        ), patch(
-            "src.ui.routes.participant_routes.load_list",
+            "src.ui.routes.admin_routes._reconcile_started_cycles",
+        ) as mock_reconcile, patch(
+            "src.ui.routes.admin_routes.get_memberships_for_list",
+        ) as mock_memberships, patch(
+            "src.ui.routes.admin_routes.get_participant_choices",
             return_value=[],
         ), patch(
-            "src.ui.routes.participant_routes.load_memberships",
-            return_value=[membership],
-        ), patch(
-            "src.ui.routes.participant_routes.load_submissions",
-            return_value=[
-                invalid_submission,
-                valid_submission,
-                future_submission,
-            ],
-        ), patch(
-            "src.ui.routes.participant_routes.load_corrections",
+            "src.ui.routes.admin_routes.get_cycles_for_list",
             return_value=[],
-        ), patch(
-            "src.ui.routes.participant_routes.compute_daily_scores",
-            return_value={},
-        ) as mock_compute_daily_scores, patch(
-            "src.ui.routes.participant_routes.detect_auto_inactive",
-            return_value={},
-        ), patch(
-            "src.ui.routes.participant_routes.detect_auto_reactivate",
-            return_value={},
-        ), patch(
-            "src.ui.routes.participant_routes.save_list",
-        ) as mock_save_list, patch(
-            "src.ui.routes.participant_routes.append_missing_auto_inactive_events",
-        ) as mock_inactive_events, patch(
-            "src.ui.routes.participant_routes.append_missing_auto_reactivate_events",
-        ) as mock_reactivate_events:
-            _run_auto_inactive_and_reactivate(
-                active_cycle=selected_cycle,
-                ui_tz=BERLIN,
-            )
+        ):
+            def load_memberships_after_reconciliation():
+                mock_reconcile.assert_called_once_with(
+                    as_of=fake_now,
+                    tz=BERLIN,
+                )
+                return []
 
-        mock_compute_daily_scores.assert_called_once()
-        self.assertEqual(
-            mock_compute_daily_scores.call_args.kwargs["submissions"],
-            [valid_submission],
-        )
-        mock_save_list.assert_not_called()
-        mock_inactive_events.assert_not_called()
-        mock_reactivate_events.assert_not_called()
+            mock_memberships.side_effect = load_memberships_after_reconciliation
+
+            response = self.client.get("/admin/memberships")
+
+        self.assertEqual(response.status_code, 200)
+        mock_memberships.assert_called_once_with()
 
 if __name__ == "__main__":
     unittest.main()

@@ -5,7 +5,7 @@ from datetime import date, datetime
 from unittest.mock import call, patch
 from zoneinfo import ZoneInfo
 
-from src.gymchallenge.models import Correction, Cycle, Membership, Submission
+from src.gymchallenge.models import Correction, Cycle, Membership, MembershipEvent, Submission
 from src.gymchallenge.report_service import(
     build_cycle_report,
     generate_cycle_report,
@@ -27,6 +27,14 @@ TEST_CYCLE = Cycle(
 )
 
 class ReportServiceTests(unittest.TestCase):
+    def setUp(self) -> None:
+        lifecycle_patch = patch(
+            "src.gymchallenge.report_service.reconcile_cycle_lifecycle",
+            return_value=[],
+        )
+        self.mock_reconcile_lifecycle = lifecycle_patch.start()
+        self.addCleanup(lifecycle_patch.stop)
+
     def test_rejects_planned_cycle(self):
         as_of = datetime(2026, 3, 1, 19, 59, tzinfo=BERLIN)
 
@@ -585,11 +593,24 @@ class ReportServiceTests(unittest.TestCase):
             },
         ]
 
+        events = [
+            MembershipEvent(
+                event_id="e1",
+                cycle_id="spring26",
+                participant_id="p2",
+                event_type="manual_inactive",
+                effective_score_day=date(2026, 3, 2),
+                reason="Administrative inactivity",
+                created_at=datetime(2026, 3, 2, 12, 0, tzinfo=BERLIN),
+                actor="test-admin",
+            )
+        ]
+
         result_without_inactive = build_cycle_report(
             cycle_id="spring26",
             cycles=[TEST_CYCLE],
             memberships=[membership1, membership2],
-            membership_events=[],
+            membership_events=events,
             submissions=submissions,
             corrections=[],
             participant_rows=participant_rows,
@@ -601,7 +622,7 @@ class ReportServiceTests(unittest.TestCase):
             cycle_id="spring26",
             cycles=[TEST_CYCLE],
             memberships=[membership1, membership2],
-            membership_events=[],
+            membership_events=events,
             submissions=submissions,
             corrections=[],
             participant_rows=participant_rows,
@@ -769,15 +790,35 @@ class ReportServiceTests(unittest.TestCase):
         )
 
     def test_generate_cycle_report_delegates_to_build_cycle_report(self):
-        as_of = datetime(2026, 3, 2, 22, 00, tzinfo=BERLIN)
+        as_of = datetime(2026, 3, 2, 22, 0, tzinfo=BERLIN)
         expected_result = object()
+
+        cycle_row = {
+            "cycle_id": TEST_CYCLE.cycle_id,
+            "name": TEST_CYCLE.name,
+            "start_day": TEST_CYCLE.start_day.isoformat(),
+            "end_day": TEST_CYCLE.end_day.isoformat(),
+            "created_at": TEST_CYCLE.created_at.isoformat(),
+            "active": TEST_CYCLE.active,
+        }
+
+        def load_report_rows(path):
+            if path == "cycles.json":
+                return [cycle_row]
+
+            self.mock_reconcile_lifecycle.assert_called_once_with(
+                cycle=TEST_CYCLE,
+                as_of=as_of,
+                tz=BERLIN,
+            )
+            return []
 
         with patch(
             "src.gymchallenge.report_service.data_path",
             side_effect=lambda name: name,
         ), patch(
             "src.gymchallenge.report_service.load_list",
-            return_value=[],
+            side_effect=load_report_rows,
         ) as mock_load_list, patch(
             "src.gymchallenge.report_service.build_cycle_report",
             return_value=expected_result,
@@ -791,7 +832,7 @@ class ReportServiceTests(unittest.TestCase):
 
         mock_build.assert_called_once_with(
             cycle_id="spring26",
-            cycles=[],
+            cycles=[TEST_CYCLE],
             memberships=[],
             membership_events=[],
             submissions=[],
@@ -801,15 +842,17 @@ class ReportServiceTests(unittest.TestCase):
             tz=BERLIN,
             include_inactive=True,
         )
+
         self.assertIs(result, expected_result)
-        self.assertCountEqual(mock_load_list.call_args_list,(
+
+        self.assertEqual(mock_load_list.call_args_list, [
             call("cycles.json"),
             call("memberships.json"),
             call("membership_events.json"),
             call("submissions.json"),
             call("corrections.json"),
             call("participants.json"),
-        ))
+        ])
 
     def test_generate_cycle_report_builds_leaderboard_from_stored_data(self):
         as_of = datetime(2026, 3, 2, 22, 00, tzinfo=BERLIN)
@@ -902,3 +945,109 @@ class ReportServiceTests(unittest.TestCase):
         result = render_report_csv(report)
 
         self.assertEqual(result, expected_csv)
+
+    def test_generate_cycle_report_rejects_invalid_cycles_before_reconciliation(self):
+        as_of = datetime(2026, 3, 1, 19, 0, tzinfo=BERLIN)
+
+        cases = [
+            ("unknown26", "Cycle not found"),
+            ("spring26", "Cycle has not started"),
+        ]
+
+        for cycle_id, expected_error in cases:
+            with self.subTest(cycle_id=cycle_id):
+                self.mock_reconcile_lifecycle.reset_mock()
+
+                with patch(
+                    "src.gymchallenge.report_service.data_path",
+                    return_value="/tmp/mock.json",
+                ), patch(
+                    "src.gymchallenge.report_service.load_list",
+                    return_value=[],
+                ), patch(
+                    "src.gymchallenge.report_service.load_cycles",
+                    return_value=[TEST_CYCLE],
+                ):
+                    with self.assertRaisesRegex(ValueError, expected_error):
+                        generate_cycle_report(
+                            cycle_id=cycle_id,
+                            as_of=as_of,
+                            tz=BERLIN,
+                        )
+
+                self.mock_reconcile_lifecycle.assert_not_called()
+
+    def test_report_reconstructs_lifecycle_from_valid_submissions(self):
+        cycle = replace(
+            TEST_CYCLE,
+            end_day=date(2026, 3, 14),
+        )
+
+        membership = Membership(
+            cycle_id="spring26",
+            participant_id="p1",
+            active_in_cycle=True,
+            joined_at=datetime(2026, 3, 1, 19, 0, tzinfo=BERLIN),
+            left_at=None,
+            inactive_reason=None,
+            inactive_effective_score_day=None,
+        )
+
+        submissions = [
+            Submission(
+                submission_id=f"s{index}",
+                cycle_id="spring26",
+                participant_id="p1",
+                submitted_at=datetime(
+                    2026, 3, day, 21, 0, tzinfo=BERLIN
+                ),
+                points=points,
+                source="ui",
+            )
+            for index, (day, points) in enumerate(
+                [(6, 4), (11, 3), (12, 5)],
+                start=1,
+            )
+        ]
+
+        events = [
+            MembershipEvent(
+                event_id="stale-event",
+                cycle_id="spring26",
+                participant_id="p1",
+                event_type="auto_inactive",
+                effective_score_day=date(2026, 3, 2),
+                reason="Incorrect historical inactivity",
+                created_at=datetime(2026, 3, 2, 12, 0, tzinfo=BERLIN),
+                actor="system",
+            ),
+        ]
+
+        participant_rows = [
+            {
+                "participant_id": "p1",
+                "first_name": "Luke",
+                "last_name": "Walker",
+                "created_at": "2026-03-01T18:00:00+01:00",
+                "active": True,
+                "archived": False,
+            }
+        ]
+
+        result = build_cycle_report(
+            cycle_id="spring26",
+            cycles=[cycle],
+            memberships=[membership],
+            membership_events=events,
+            submissions=submissions,
+            corrections=[],
+            participant_rows=participant_rows,
+            as_of=datetime(2026, 3, 15, 12, 0, tzinfo=BERLIN),
+            tz=BERLIN,
+            include_inactive=False,
+        )
+
+        self.assertEqual(result.leaderboard, [("p1", -18)])
+        self.assertTrue(membership.active_in_cycle)
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0].event_id, "stale-event")
