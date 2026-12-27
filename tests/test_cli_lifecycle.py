@@ -1,597 +1,209 @@
+"""CLI regression tests for shared lifecycle reconciliation."""
+
+import argparse
 import unittest
-from argparse import Namespace
+
+from contextlib import redirect_stderr
 from datetime import date, datetime
-from zoneinfo import ZoneInfo
+from io import StringIO
 from unittest.mock import patch
+from zoneinfo import ZoneInfo
+
+from src.gymchallenge.models import Cycle
+from src.main import(
+    build_parser,
+    cmd_system_reconcile_lifecycle,
+    cmd_membership_deactivate,
+    cmd_membership_reactivate,
+)
 from tests.helpers import freeze_time
-from src.gymchallenge.models import Cycle, Membership, Submission
-from src.main import cmd_system_apply_auto_inactive, cmd_system_apply_auto_reactivate
+
 
 BERLIN = ZoneInfo("Europe/Berlin")
 
 TEST_CYCLE = Cycle(
     cycle_id="spring26",
     name="Spring 2026",
-    start_day=date(2026, 3, 10),
-    end_day=date(2026, 3, 30),
-    created_at=datetime(2026, 3, 10, 19, 00, tzinfo=BERLIN),
+    start_day=date(2026, 3, 1),
+    end_day=date(2026, 3, 14),
+    created_at=datetime(2026, 3, 1, 19, 0, tzinfo=BERLIN),
     active=True,
 )
 
-TEST_MEMBERSHIP = Membership(
-    cycle_id="spring26",
-    participant_id="walker-luke-01",
-    active_in_cycle=True,
-    joined_at=datetime(2026, 3, 10, 20, 00, tzinfo=BERLIN),
-    left_at=None,
-    inactive_reason=None,
-    inactive_effective_score_day=None,
-)
-
-INVALID_SUBMISSION = Submission(
-    submission_id="s1",
-    cycle_id="spring26",
-    participant_id="walker-luke-01",
-    submitted_at=datetime(2026, 3, 15, 20, 30, tzinfo=BERLIN),
-    points=6,
-    source="ui",
-)
-
-VALID_SUBMISSION = Submission(
-    submission_id="s2",
-    cycle_id="spring26",
-    participant_id="walker-luke-01",
-    submitted_at=datetime(2026, 3, 15, 21, 00, tzinfo=BERLIN),
-    points=3,
-    source="ui",
-)
-
-FUTURE_SUBMISSION = Submission(
-    submission_id="s3",
-    cycle_id="spring26",
-    participant_id="walker-luke-01",
-    submitted_at=datetime(2026, 3, 16, 21, 30, tzinfo=BERLIN),
-    points=5,
-    source="ui",
-)
-
-FAKE_NOW = datetime(2026, 3, 16, 21, 0, tzinfo=BERLIN)
 
 class CLILifecycleTests(unittest.TestCase):
-    def test_auto_inactive_uses_valid_submissions_only(self):
-        args = Namespace(
+    def setUp(self) -> None:
+        lifecycle_patch = patch(
+            "src.main.reconcile_cycle_lifecycle",
+            return_value=[],
+        )
+        self.mock_reconcile = lifecycle_patch.start()
+        self.addCleanup(lifecycle_patch.stop)
+
+    def test_reconcile_lifecycle_accepts_cycle_id(self):
+        args = build_parser().parse_args([
+            "system",
+            "reconcile-lifecycle",
+            "--cycle-id",
+            "spring26",
+        ])
+
+        self.assertEqual(args.cycle_id, "spring26")
+        self.assertIs(args.func, cmd_system_reconcile_lifecycle)
+
+    def test_reconcile_lifecycle_rejects_invalid_arguments(self):
+        cases = [
+            [],
+            ["--cycle-id", "spring26", "--from", "2026-03-01"],
+            ["--cycle-id", "spring26", "--to", "2026-03-14"],
+        ]
+
+        for arguments in cases:
+            with self.subTest(arguments=arguments):
+                with redirect_stderr(StringIO()):
+                    with self.assertRaises(SystemExit) as exc:
+                        build_parser().parse_args([
+                            "system",
+                            "reconcile-lifecycle",
+                            *arguments,
+                        ])
+
+                self.assertEqual(exc.exception.code, 2)
+
+    def test_legacy_lifecycle_commands_are_retired(self):
+        for command in ("apply-auto-inactive", "apply-auto-reactivate"):
+            with self.subTest(command=command):
+                with redirect_stderr(StringIO()):
+                    with self.assertRaises(SystemExit) as exc:
+                        build_parser().parse_args([
+                            "system",
+                            command,
+                        ])
+
+                self.assertEqual(exc.exception.code, 2)
+
+    def test_reconciles_active_and_closed_cycles(self):
+        timestamps = [
+            datetime(2026, 3, 5, 12, 0, tzinfo=BERLIN),
+            datetime(2026, 3, 15, 12, 0, tzinfo=BERLIN),
+        ]
+
+        for as_of in timestamps:
+            with self.subTest(as_of=as_of):
+                self.mock_reconcile.reset_mock()
+
+                with freeze_time(
+                    as_of,
+                    "src.main.datetime",
+                ), patch(
+                    "src.main.RUNTIME_TZ",
+                    BERLIN,
+                ), patch(
+                    "src.main.data_path",
+                    return_value="/tmp/mock.json",
+                ), patch(
+                    "src.main.load_list",
+                    return_value=[],
+                ), patch(
+                    "src.main.load_cycles",
+                    return_value=[TEST_CYCLE],
+                ), patch("builtins.print"):
+                    result = cmd_system_reconcile_lifecycle(
+                        argparse.Namespace(cycle_id="spring26"),
+                    )
+
+                self.assertEqual(result, 0)
+                self.mock_reconcile.assert_called_once_with(
+                    cycle=TEST_CYCLE,
+                    as_of=as_of,
+                    tz=BERLIN,
+                )
+
+    def test_rejects_unknown_and_planned_cycles(self):
+        as_of = datetime(2026, 3, 1, 19, 0, tzinfo=BERLIN)
+
+        cases = [
+            ("unknown26", "Cycle not found"),
+            ("spring26", "Cycle has not started"),
+        ]
+
+        for cycle_id, expected_error in cases:
+            with self.subTest(cycle_id=cycle_id):
+                self.mock_reconcile.reset_mock()
+
+                with freeze_time(
+                    as_of,
+                    "src.main.datetime",
+                ), patch(
+                    "src.main.RUNTIME_TZ",
+                    BERLIN,
+                ), patch(
+                    "src.main.data_path",
+                    return_value="/tmp/mock.json",
+                ), patch(
+                    "src.main.load_list",
+                    return_value=[],
+                ), patch(
+                    "src.main.load_cycles",
+                    return_value=[TEST_CYCLE],
+                ):
+                    with self.assertRaisesRegex(
+                        ValueError,
+                        expected_error,
+                    ):
+                        cmd_system_reconcile_lifecycle(
+                            argparse.Namespace(cycle_id=cycle_id),
+                        )
+
+                self.mock_reconcile.assert_not_called()
+
+    def test_manual_membership_commands_delegate_to_shared_service(self):
+        as_of = datetime(2026, 3, 6, 12, 0, tzinfo=BERLIN)
+
+        cases = [
+            (cmd_membership_deactivate, "manual_inactive"),
+            (cmd_membership_reactivate, "manual_reactivate"),
+        ]
+
+        args = argparse.Namespace(
             cycle_id="spring26",
-            from_day="2026-03-10",
-            to_day="2026-03-30",
+            participant_id="p1",
+            effective_day="2026-03-05",
+            reason="Administrative decision",
         )
 
-        with freeze_time(
-            FAKE_NOW,
-            "src.main.datetime",
-        ), patch(
-            "src.main.RUNTIME_TZ",
-            BERLIN,
-        ), patch(
-            "src.main.data_path",
-            return_value="/tmp/mock.json",
-        ), patch(
-            "src.main.load_list",
-            return_value=[],
-        ), patch(
-            "src.main.load_cycles",
-            return_value=[TEST_CYCLE],
-        ), patch(
-            "src.main.load_memberships",
-            return_value=[TEST_MEMBERSHIP],
-        ), patch(
-            "src.main.load_submissions",
-            return_value=[
-                INVALID_SUBMISSION,
-                VALID_SUBMISSION,
-                FUTURE_SUBMISSION,
-            ],
-        ), patch(
-            "src.main.load_corrections",
-            return_value=[],
-        ), patch(
-            "src.main.compute_daily_scores",
-            return_value={},
-        ) as mock_compute_daily_scores, patch(
-            "src.main.detect_auto_inactive",
-            return_value={},
-        ), patch(
-            "src.main.save_list",
-        ) as mock_save_list, patch(
-            "src.main.append_missing_auto_inactive_events",
-        ) as mock_inactive_events:
-            result = cmd_system_apply_auto_inactive(args)
+        for command, event_type in cases:
+            with self.subTest(event_type=event_type):
+                with freeze_time(
+                    as_of,
+                    "src.main.datetime",
+                ), patch(
+                    "src.main.RUNTIME_TZ",
+                    BERLIN,
+                ), patch(
+                    "src.main.RUNTIME_ADMIN_NAME",
+                    "test-admin",
+                ), patch(
+                    "src.main.record_manual_lifecycle_event",
+                    return_value={
+                        "cycle_id": "spring26",
+                        "participant_id": "p1",
+                        "effective_score_day": "2026-03-05",
+                    },
+                ) as mock_record, patch("builtins.print"):
+                    result = command(args)
 
-        self.assertEqual(result, 0)
-        mock_compute_daily_scores.assert_called_once()
-        self.assertEqual(
-            mock_compute_daily_scores.call_args.kwargs["submissions"],
-            [VALID_SUBMISSION],
-        )
-        mock_save_list.assert_not_called()
-        mock_inactive_events.assert_not_called()
+                self.assertEqual(result, 0)
+                mock_record.assert_called_once_with(
+                    cycle_id="spring26",
+                    participant_id="p1",
+                    event_type=event_type,
+                    effective_score_day=date(2026, 3, 5),
+                    reason="Administrative decision",
+                    as_of=as_of,
+                    tz=BERLIN,
+                    actor="test-admin",
+                )
 
-    def test_auto_inactive_rejects_nonexistent_cycle(self):
-        args = Namespace(
-            cycle_id="c99",
-            from_day="2026-03-10",
-            to_day="2026-03-30",
-        )
-
-        with freeze_time(
-            FAKE_NOW,
-            "src.main.datetime",
-        ), patch(
-            "src.main.RUNTIME_TZ",
-            BERLIN,
-        ), patch(
-            "src.main.data_path",
-            return_value="/tmp/mock.json",
-        ), patch(
-            "src.main.load_list",
-            return_value=[],
-        ), patch(
-            "src.main.load_cycles",
-            return_value=[TEST_CYCLE],
-        ), patch(
-            "src.main.load_memberships",
-            return_value=[TEST_MEMBERSHIP],
-        ), patch(
-            "src.main.load_submissions",
-            return_value=[
-                INVALID_SUBMISSION,
-                VALID_SUBMISSION,
-                FUTURE_SUBMISSION,
-            ],
-        ), patch(
-            "src.main.load_corrections",
-            return_value=[],
-        ), patch(
-            "src.main.compute_daily_scores",
-            return_value={},
-        ) as mock_compute_daily_scores, patch(
-            "src.main.detect_auto_inactive",
-            return_value={},
-        ), patch(
-            "src.main.save_list",
-        ) as mock_save_list, patch(
-            "src.main.append_missing_auto_inactive_events",
-        ) as mock_inactive_events:
-            with self.assertRaisesRegex(ValueError, "Cycle not found"):
-                cmd_system_apply_auto_inactive(args)
-
-        mock_compute_daily_scores.assert_not_called()
-        mock_save_list.assert_not_called()
-        mock_inactive_events.assert_not_called()
-
-    def test_auto_inactive_rejects_range_before_cycle_start(self):
-        args = Namespace(
-            cycle_id="spring26",
-            from_day="2026-03-09",
-            to_day="2026-03-30",
-        )
-
-        with freeze_time(
-            FAKE_NOW,
-            "src.main.datetime",
-        ), patch(
-            "src.main.RUNTIME_TZ",
-            BERLIN,
-        ), patch(
-            "src.main.data_path",
-            return_value="/tmp/mock.json",
-        ), patch(
-            "src.main.load_list",
-            return_value=[],
-        ), patch(
-            "src.main.load_cycles",
-            return_value=[TEST_CYCLE],
-        ), patch(
-            "src.main.load_memberships",
-            return_value=[TEST_MEMBERSHIP],
-        ), patch(
-            "src.main.load_submissions",
-            return_value=[
-                INVALID_SUBMISSION,
-                VALID_SUBMISSION,
-                FUTURE_SUBMISSION,
-            ],
-        ), patch(
-            "src.main.load_corrections",
-            return_value=[],
-        ), patch(
-            "src.main.compute_daily_scores",
-            return_value={},
-        ) as mock_compute_daily_scores, patch(
-            "src.main.detect_auto_inactive",
-            return_value={},
-        ), patch(
-            "src.main.save_list",
-        ) as mock_save_list, patch(
-            "src.main.append_missing_auto_inactive_events",
-        ) as mock_inactive_events:
-            with self.assertRaisesRegex(ValueError, "Date range outside cycle"):
-                cmd_system_apply_auto_inactive(args)
-
-        mock_compute_daily_scores.assert_not_called()
-        mock_save_list.assert_not_called()
-        mock_inactive_events.assert_not_called()
-
-    def test_auto_inactive_rejects_range_after_cycle_end(self):
-        args = Namespace(
-            cycle_id="spring26",
-            from_day="2026-03-09",
-            to_day="2026-03-31",
-        )
-
-        with freeze_time(
-            FAKE_NOW,
-            "src.main.datetime",
-        ), patch(
-            "src.main.RUNTIME_TZ",
-            BERLIN,
-        ), patch(
-            "src.main.data_path",
-            return_value="/tmp/mock.json",
-        ), patch(
-            "src.main.load_list",
-            return_value=[],
-        ), patch(
-            "src.main.load_cycles",
-            return_value=[TEST_CYCLE],
-        ), patch(
-            "src.main.load_memberships",
-            return_value=[TEST_MEMBERSHIP],
-        ), patch(
-            "src.main.load_submissions",
-            return_value=[
-                INVALID_SUBMISSION,
-                VALID_SUBMISSION,
-                FUTURE_SUBMISSION,
-            ],
-        ), patch(
-            "src.main.load_corrections",
-            return_value=[],
-        ), patch(
-            "src.main.compute_daily_scores",
-            return_value={},
-        ) as mock_compute_daily_scores, patch(
-            "src.main.detect_auto_inactive",
-            return_value={},
-        ), patch(
-            "src.main.save_list",
-        ) as mock_save_list, patch(
-            "src.main.append_missing_auto_inactive_events",
-        ) as mock_inactive_events:
-            with self.assertRaisesRegex(ValueError, "Date range outside cycle"):
-                cmd_system_apply_auto_inactive(args)
-
-        mock_compute_daily_scores.assert_not_called()
-        mock_save_list.assert_not_called()
-        mock_inactive_events.assert_not_called()
-
-    def test_auto_inactive_rejects_reversed_date_range(self):
-        args = Namespace(
-            cycle_id="spring26",
-            from_day="2026-03-20",
-            to_day="2026-03-15",
-        )
-
-        with freeze_time(
-            FAKE_NOW,
-            "src.main.datetime",
-        ), patch(
-            "src.main.RUNTIME_TZ",
-            BERLIN,
-        ), patch(
-            "src.main.data_path",
-            return_value="/tmp/mock.json",
-        ), patch(
-            "src.main.load_list",
-            return_value=[],
-        ), patch(
-            "src.main.load_cycles",
-            return_value=[TEST_CYCLE],
-        ), patch(
-            "src.main.load_memberships",
-            return_value=[TEST_MEMBERSHIP],
-        ), patch(
-            "src.main.load_submissions",
-            return_value=[
-                INVALID_SUBMISSION,
-                VALID_SUBMISSION,
-                FUTURE_SUBMISSION,
-            ],
-        ), patch(
-            "src.main.load_corrections",
-            return_value=[],
-        ), patch(
-            "src.main.compute_daily_scores",
-            return_value={},
-        ) as mock_compute_daily_scores, patch(
-            "src.main.detect_auto_inactive",
-            return_value={},
-        ), patch(
-            "src.main.save_list",
-        ) as mock_save_list, patch(
-            "src.main.append_missing_auto_inactive_events",
-        ) as mock_inactive_events:
-            with self.assertRaisesRegex(ValueError, "Invalid date range"):
-                cmd_system_apply_auto_inactive(args)
-
-        mock_compute_daily_scores.assert_not_called()
-        mock_save_list.assert_not_called()
-        mock_inactive_events.assert_not_called()
-
-    def test_auto_reactivate_uses_valid_submissions_only(self):
-        args = Namespace(
-            cycle_id="spring26",
-            from_day="2026-03-10",
-            to_day="2026-03-30",
-        )
-
-        with freeze_time(
-            FAKE_NOW,
-            "src.main.datetime",
-        ), patch(
-            "src.main.RUNTIME_TZ",
-            BERLIN,
-        ), patch(
-            "src.main.data_path",
-            return_value="/tmp/mock.json",
-        ), patch(
-            "src.main.load_list",
-            return_value=[],
-        ), patch(
-            "src.main.load_cycles",
-            return_value=[TEST_CYCLE],
-        ), patch(
-            "src.main.load_memberships",
-            return_value=[TEST_MEMBERSHIP],
-        ), patch(
-            "src.main.load_submissions",
-            return_value=[
-                INVALID_SUBMISSION,
-                VALID_SUBMISSION,
-                FUTURE_SUBMISSION,
-            ],
-        ), patch(
-            "src.main.load_corrections",
-            return_value=[],
-        ), patch(
-            "src.main.compute_daily_scores",
-            return_value={},
-        ) as mock_compute_daily_scores, patch(
-            "src.main.detect_auto_reactivate",
-            return_value={},
-        ), patch(
-            "src.main.save_list",
-        ) as mock_save_list, patch(
-            "src.main.append_missing_auto_reactivate_events",
-        ) as mock_reactivate_events:
-            result = cmd_system_apply_auto_reactivate(args)
-
-        self.assertEqual(result, 0)
-        mock_compute_daily_scores.assert_called_once()
-        self.assertEqual(
-            mock_compute_daily_scores.call_args.kwargs["submissions"],
-            [VALID_SUBMISSION],
-        )
-        mock_save_list.assert_not_called()
-        mock_reactivate_events.assert_not_called()
-
-    def test_auto_reactivate_rejects_nonexistent_cycle(self):
-        args = Namespace(
-            cycle_id="c99",
-            from_day="2026-03-10",
-            to_day="2026-03-30",
-        )
-
-        with freeze_time(
-            FAKE_NOW,
-            "src.main.datetime",
-        ), patch(
-            "src.main.RUNTIME_TZ",
-            BERLIN,
-        ), patch(
-            "src.main.data_path",
-            return_value="/tmp/mock.json",
-        ), patch(
-            "src.main.load_list",
-            return_value=[],
-        ), patch(
-            "src.main.load_cycles",
-            return_value=[TEST_CYCLE],
-        ), patch(
-            "src.main.load_memberships",
-            return_value=[TEST_MEMBERSHIP],
-        ), patch(
-            "src.main.load_submissions",
-            return_value=[
-                INVALID_SUBMISSION,
-                VALID_SUBMISSION,
-                FUTURE_SUBMISSION,
-            ],
-        ), patch(
-            "src.main.load_corrections",
-            return_value=[],
-        ), patch(
-            "src.main.compute_daily_scores",
-            return_value={},
-        ) as mock_compute_daily_scores, patch(
-            "src.main.detect_auto_reactivate",
-            return_value={},
-        ), patch(
-            "src.main.save_list",
-        ) as mock_save_list, patch(
-            "src.main.append_missing_auto_reactivate_events",
-        ) as mock_reactivate_events:
-            with self.assertRaisesRegex(ValueError, "Cycle not found"):
-                cmd_system_apply_auto_reactivate(args)
-
-        mock_compute_daily_scores.assert_not_called()
-        mock_save_list.assert_not_called()
-        mock_reactivate_events.assert_not_called()
-
-    def test_auto_reactivate_rejects_range_before_cycle_start(self):
-        args = Namespace(
-            cycle_id="spring26",
-            from_day="2026-03-09",
-            to_day="2026-03-30",
-        )
-
-        with freeze_time(
-            FAKE_NOW,
-            "src.main.datetime",
-        ), patch(
-            "src.main.RUNTIME_TZ",
-            BERLIN,
-        ), patch(
-            "src.main.data_path",
-            return_value="/tmp/mock.json",
-        ), patch(
-            "src.main.load_list",
-            return_value=[],
-        ), patch(
-            "src.main.load_cycles",
-            return_value=[TEST_CYCLE],
-        ), patch(
-            "src.main.load_memberships",
-            return_value=[TEST_MEMBERSHIP],
-        ), patch(
-            "src.main.load_submissions",
-            return_value=[
-                INVALID_SUBMISSION,
-                VALID_SUBMISSION,
-                FUTURE_SUBMISSION,
-            ],
-        ), patch(
-            "src.main.load_corrections",
-            return_value=[],
-        ), patch(
-            "src.main.compute_daily_scores",
-            return_value={},
-        ) as mock_compute_daily_scores, patch(
-            "src.main.detect_auto_reactivate",
-            return_value={},
-        ), patch(
-            "src.main.save_list",
-        ) as mock_save_list, patch(
-            "src.main.append_missing_auto_reactivate_events",
-        ) as mock_reactivate_events:
-            with self.assertRaisesRegex(ValueError, "Date range outside cycle"):
-                cmd_system_apply_auto_reactivate(args)
-
-        mock_compute_daily_scores.assert_not_called()
-        mock_save_list.assert_not_called()
-        mock_reactivate_events.assert_not_called()
-
-    def test_auto_reactivate_rejects_range_after_cycle_end(self):
-        args = Namespace(
-            cycle_id="spring26",
-            from_day="2026-03-09",
-            to_day="2026-03-31",
-        )
-
-        with freeze_time(
-            FAKE_NOW,
-            "src.main.datetime",
-        ), patch(
-            "src.main.RUNTIME_TZ",
-            BERLIN,
-        ), patch(
-            "src.main.data_path",
-            return_value="/tmp/mock.json",
-        ), patch(
-            "src.main.load_list",
-            return_value=[],
-        ), patch(
-            "src.main.load_cycles",
-            return_value=[TEST_CYCLE],
-        ), patch(
-            "src.main.load_memberships",
-            return_value=[TEST_MEMBERSHIP],
-        ), patch(
-            "src.main.load_submissions",
-            return_value=[
-                INVALID_SUBMISSION,
-                VALID_SUBMISSION,
-                FUTURE_SUBMISSION,
-            ],
-        ), patch(
-            "src.main.load_corrections",
-            return_value=[],
-        ), patch(
-            "src.main.compute_daily_scores",
-            return_value={},
-        ) as mock_compute_daily_scores, patch(
-            "src.main.detect_auto_reactivate",
-            return_value={},
-        ), patch(
-            "src.main.save_list",
-        ) as mock_save_list, patch(
-            "src.main.append_missing_auto_reactivate_events",
-        ) as mock_reactivate_events:
-            with self.assertRaisesRegex(ValueError, "Date range outside cycle"):
-                cmd_system_apply_auto_reactivate(args)
-
-        mock_compute_daily_scores.assert_not_called()
-        mock_save_list.assert_not_called()
-        mock_reactivate_events.assert_not_called()
-
-    def test_auto_reactivate_rejects_reversed_date_range(self):
-        args = Namespace(
-            cycle_id="spring26",
-            from_day="2026-03-20",
-            to_day="2026-03-15",
-        )
-
-        with freeze_time(
-            FAKE_NOW,
-            "src.main.datetime",
-        ), patch(
-            "src.main.RUNTIME_TZ",
-            BERLIN,
-        ), patch(
-            "src.main.data_path",
-            return_value="/tmp/mock.json",
-        ), patch(
-            "src.main.load_list",
-            return_value=[],
-        ), patch(
-            "src.main.load_cycles",
-            return_value=[TEST_CYCLE],
-        ), patch(
-            "src.main.load_memberships",
-            return_value=[TEST_MEMBERSHIP],
-        ), patch(
-            "src.main.load_submissions",
-            return_value=[
-                INVALID_SUBMISSION,
-                VALID_SUBMISSION,
-                FUTURE_SUBMISSION,
-            ],
-        ), patch(
-            "src.main.load_corrections",
-            return_value=[],
-        ), patch(
-            "src.main.compute_daily_scores",
-            return_value={},
-        ) as mock_compute_daily_scores, patch(
-            "src.main.detect_auto_reactivate",
-            return_value={},
-        ), patch(
-            "src.main.save_list",
-        ) as mock_save_list, patch(
-            "src.main.append_missing_auto_reactivate_events",
-        ) as mock_reactivate_events:
-            with self.assertRaisesRegex(ValueError, "Invalid date range"):
-                cmd_system_apply_auto_reactivate(args)
-
-        mock_compute_daily_scores.assert_not_called()
-        mock_save_list.assert_not_called()
-        mock_reactivate_events.assert_not_called()
+if __name__ == "__main__":
+    unittest.main()

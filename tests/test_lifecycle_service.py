@@ -2,6 +2,7 @@ import os
 import tempfile
 import unittest
 
+from dataclasses import replace
 from unittest.mock import patch
 
 from datetime import date, datetime
@@ -13,6 +14,7 @@ from src.gymchallenge.lifecycle_service import(
     collect_lifecycle_transitions,
     reconcile_cycle_lifecycle,
     reconcile_membership_state,
+    record_manual_lifecycle_event,
 )
 from src.gymchallenge.storage_json import load_list, save_list
 
@@ -1307,3 +1309,182 @@ class TestLifecycleService(unittest.TestCase):
                 final_membership_rows,
                 [expected_membership_row],
             )
+
+    def test_manual_lifecycle_events_are_persisted_before_reconciliation(self):
+        cycle_row = {
+            "cycle_id": TEST_CYCLE.cycle_id,
+            "name": TEST_CYCLE.name,
+            "start_day": TEST_CYCLE.start_day.isoformat(),
+            "end_day": TEST_CYCLE.end_day.isoformat(),
+            "created_at": TEST_CYCLE.created_at.isoformat(),
+            "active": True,
+        }
+
+        membership_row = {
+            "cycle_id": TEST_MEMBERSHIP.cycle_id,
+            "participant_id": TEST_MEMBERSHIP.participant_id,
+            "active_in_cycle": True,
+            "joined_at": TEST_MEMBERSHIP.joined_at.isoformat(),
+            "left_at": None,
+            "inactive_reason": None,
+            "inactive_effective_score_day": None,
+        }
+
+        with tempfile.TemporaryDirectory() as td:
+            def path(filename):
+                return os.path.join(td, filename)
+
+            save_list(path("cycles.json"), [cycle_row])
+            save_list(path("memberships.json"), [membership_row])
+            save_list(path("submissions.json"), [])
+            save_list(path("membership_events.json"), [])
+
+            common = {
+                "cycle_id": "c1",
+                "participant_id": "p1",
+                "tz": BERLIN,
+                "actor": "test-admin",
+            }
+
+            with patch(
+                "src.gymchallenge.lifecycle_service.data_path",
+                side_effect=path,
+            ):
+                with patch(
+                    "src.gymchallenge.lifecycle_service.reconcile_cycle_lifecycle",
+                ) as mock_reconcile:
+                    inactive_event = record_manual_lifecycle_event(
+                        **common,
+                        event_type="manual_inactive",
+                        effective_score_day=date(2026, 3, 3),
+                        reason=" Scheduled inactivity ",
+                        as_of=datetime(2026, 3, 1, 19, 30, tzinfo=BERLIN),
+                    )
+
+                mock_reconcile.assert_not_called()
+
+                self.assertEqual(
+                    load_list(path("memberships.json")),
+                    [membership_row],
+                )
+                self.assertEqual(inactive_event["reason"], "Scheduled inactivity")
+
+                reconcile_cycle_lifecycle(
+                    cycle=TEST_CYCLE,
+                    as_of=datetime(2026, 3, 3, 12, 0, tzinfo=BERLIN),
+                    tz=BERLIN,
+                )
+
+                inactive_row = load_list(path("memberships.json"))[0]
+
+                self.assertFalse(inactive_row["active_in_cycle"])
+                self.assertEqual(inactive_row["inactive_reason"], "manual")
+                self.assertEqual(
+                    inactive_row["inactive_effective_score_day"],
+                    "2026-03-03",
+                )
+
+                def reconcile_after_event(**kwargs):
+                    rows = load_list(path("membership_events.json"))
+                    self.assertEqual(len(rows), 2)
+                    self.assertEqual(rows[1]["event_type"], "manual_reactivate")
+                    self.assertEqual(
+                        load_list(path("memberships.json")),
+                        [inactive_row],
+                    )
+                    return reconcile_cycle_lifecycle(**kwargs)
+
+                with patch(
+                    "src.gymchallenge.lifecycle_service.reconcile_cycle_lifecycle",
+                    side_effect=reconcile_after_event,
+                ):
+                    active_event = record_manual_lifecycle_event(
+                        **common,
+                        event_type="manual_reactivate",
+                        effective_score_day=date(2026, 3, 4),
+                        reason="Scheduled reactivation",
+                        as_of=datetime(2026, 3, 3, 12, 0, tzinfo=BERLIN),
+                    )
+
+                self.assertEqual(
+                    load_list(path("memberships.json")),
+                    [inactive_row],
+                )
+
+                reconcile_cycle_lifecycle(
+                    cycle=TEST_CYCLE,
+                    as_of=datetime(2026, 3, 4, 12, 0, tzinfo=BERLIN),
+                    tz=BERLIN,
+                )
+
+                final_membership = load_list(path("memberships.json"))[0]
+                final_events = load_list(path("membership_events.json"))
+
+            self.assertTrue(final_membership["active_in_cycle"])
+            self.assertEqual(final_membership["inactive_reason"], "manual")
+            self.assertIsNone(final_membership["inactive_effective_score_day"])
+            self.assertEqual(final_events, [inactive_event, active_event])
+
+    def test_manual_lifecycle_event_rejects_invalid_requests(self):
+        membership = replace(
+            TEST_MEMBERSHIP,
+            joined_at=datetime(2026, 3, 2, 19, 0, tzinfo=BERLIN),
+            left_at=datetime(2026, 3, 10, 12, 0, tzinfo=BERLIN),
+        )
+
+        valid_args = {
+            "cycle_id": "c1",
+            "participant_id": "p1",
+            "event_type": "manual_inactive",
+            "effective_score_day": date(2026, 3, 5),
+            "reason": "Administrative inactivity",
+            "as_of": datetime(2026, 3, 6, 12, 0, tzinfo=BERLIN),
+            "tz": BERLIN,
+            "actor": "test-admin",
+        }
+
+        cases = [
+            ({"reason": "  "}, "reason is required"),
+            ({"event_type": "auto_inactive"}, "Invalid manual lifecycle event type"),
+            ({"cycle_id": "unknown"}, "Cycle not found"),
+            ({"participant_id": "unknown"}, "Membership not found"),
+            (
+                {"effective_score_day": date(2026, 3, 15)},
+                "Effective score day outside cycle",
+            ),
+            (
+                {"effective_score_day": date(2026, 3, 1)},
+                "Effective score day before membership eligibility",
+            ),
+            (
+                {"effective_score_day": date(2026, 3, 11)},
+                "Effective score day after membership eligibility",
+            ),
+        ]
+
+        with patch(
+            "src.gymchallenge.lifecycle_service.data_path",
+            return_value="/tmp/mock.json",
+        ), patch(
+            "src.gymchallenge.lifecycle_service.load_list",
+            return_value=[],
+        ), patch(
+            "src.gymchallenge.lifecycle_service.load_cycles",
+            return_value=[TEST_CYCLE],
+        ), patch(
+            "src.gymchallenge.lifecycle_service.load_memberships",
+            return_value=[membership],
+        ), patch(
+            "src.gymchallenge.lifecycle_service.append_membership_event",
+        ) as mock_append, patch(
+            "src.gymchallenge.lifecycle_service.reconcile_cycle_lifecycle",
+        ) as mock_reconcile:
+            for overrides, expected_error in cases:
+                with self.subTest(overrides=overrides):
+                    with self.assertRaisesRegex(ValueError, expected_error):
+                        record_manual_lifecycle_event(
+                            **{**valid_args, **overrides}
+                        )
+
+                    mock_append.assert_not_called()
+                    mock_reconcile.assert_not_called()

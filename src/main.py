@@ -5,25 +5,20 @@ import argparse
 from datetime import date, datetime
 
 from src.gymchallenge.runtime_config import get_runtime_timezone, get_runtime_admin_name
-from src.gymchallenge.models import Submission, Correction, Membership, MembershipEvent, Cycle
-from src.gymchallenge.scoring_engine import compute_daily_scores, detect_auto_inactive, apply_auto_inactive, reactivate_member
+from src.gymchallenge.models import Cycle
 from src.gymchallenge.storage_json import load_list, save_list
 from src.gymchallenge.data_paths import data_path, exports_path
 from src.gymchallenge.participant_ops import generate_participant_id
 from src.gymchallenge.storage_ops import append_row
 from src.gymchallenge.membership_ops import has_membership
-from src.gymchallenge.membership_store import find_membership_index
-from src.gymchallenge.membership_event_ops import append_membership_event
-from src.gymchallenge.system_event_ops import append_missing_auto_inactive_events, append_missing_auto_reactivate_events
-from src.gymchallenge.reactivation_ops import detect_auto_reactivate
 from src.gymchallenge.cycle_ops import build_cycle_id, build_cycle_name, has_cycle_id
 from src.gymchallenge.cycle_timeline import cycle_status, cycle_overlaps_existing, cycle_window_start, cycle_window_end
 from src.gymchallenge.cycle_store import find_cycle_row
 from src.gymchallenge.demo_data_generator import generate_demo_participants, generate_demo_memberships, generate_demo_submissions
-from src.gymchallenge.loaders import load_memberships, load_cycles, load_submissions, load_corrections
+from src.gymchallenge.loaders import load_memberships, load_cycles
 from src.gymchallenge.submission_service import record_submission
 from src.gymchallenge.correction_service import record_correction
-from src.gymchallenge.submission_ops import filter_valid_submissions
+from src.gymchallenge.lifecycle_service import reconcile_cycle_lifecycle, record_manual_lifecycle_event
 from src.gymchallenge.report_service import(
     generate_cycle_report,
     render_report_csv,
@@ -125,10 +120,12 @@ def cmd_submission_add(args: argparse.Namespace) -> int:
     participant_id = args.participant_id.strip()
     points = int(args.points)
 
+    as_of = datetime.now(RUNTIME_TZ)
+
     if args.submitted_at:
         submitted_at = datetime.fromisoformat(args.submitted_at)
     else:
-        submitted_at = datetime.now(RUNTIME_TZ)
+        submitted_at = as_of
 
     memberships = load_memberships(load_list(data_path("memberships.json")))
     cycles = load_cycles(load_list(data_path("cycles.json")))
@@ -144,7 +141,20 @@ def cmd_submission_add(args: argparse.Namespace) -> int:
         source="manual",
     )
 
-    print(f"Added submission: {row['submission_id']} participant={participant_id} points={points} at={row['submitted_at']}")
+    cycle = next(c for c in cycles if c.cycle_id == cycle_id)
+
+    print(
+        f"Added submission: {row['submission_id']} "
+        f"participant={participant_id} points={points} "
+        f"at={row['submitted_at']}"
+    )
+
+    reconcile_cycle_lifecycle(
+        cycle=cycle,
+        as_of=as_of,
+        tz=RUNTIME_TZ,
+    )
+
     return 0
 
 def cmd_correction_add(args: argparse.Namespace) -> int:
@@ -176,84 +186,52 @@ def cmd_correction_add(args: argparse.Namespace) -> int:
     return 0
 
 def cmd_membership_reactivate(args: argparse.Namespace) -> int:
-    cycle_id = args.cycle_id.strip()
-    participant_id = args.participant_id.strip()
-    reason = args.reason.strip()
-    effective_day = date.fromisoformat(args.effective_day)
-
-    if not reason:
-        raise ValueError("reason is required")
-
-    path = data_path("memberships.json")
-    rows = load_list(path)
-
-    idx = find_membership_index(rows, cycle_id=cycle_id, participant_id=participant_id)
-    if idx is None:
-        raise ValueError(f"Membership not found: cycle={cycle_id} participant={participant_id}")
-
-    # Update in place (MVP):
-    rows[idx]["active_in_cycle"] = True
-    rows[idx]["inactive_effective_score_day"] = None
-    # keep inactive_reason as historical metadata
-    # NOTE: effective_day is accepted but not stored yet (future scheduling)
-
-    save_list(path, rows)
-
-    append_membership_event(
-        path=data_path("membership_events.json"),
-        cycle_id=cycle_id,
-        participant_id=participant_id,
+    row = record_manual_lifecycle_event(
+        cycle_id=args.cycle_id.strip(),
+        participant_id=args.participant_id.strip(),
         event_type="manual_reactivate",
-        effective_score_day=effective_day,
-        reason=reason,
-        created_at=datetime.now(RUNTIME_TZ),
+        effective_score_day=date.fromisoformat(args.effective_day),
+        reason=args.reason,
+        as_of=datetime.now(RUNTIME_TZ),
+        tz=RUNTIME_TZ,
         actor=RUNTIME_ADMIN_NAME,
     )
 
-    print(f"Reactivated membership: cycle={cycle_id} participant={participant_id} effective_day={effective_day.isoformat()}")
+    print(
+        f"Recorded manual reactivation: "
+        f"cycle={row['cycle_id']} "
+        f"participant={row['participant_id']} "
+        f"effective_day={row['effective_score_day']}"
+    )
+
     return 0
+
 
 def cmd_membership_deactivate(args: argparse.Namespace) -> int:
-    cycle_id = args.cycle_id.strip()
-    participant_id = args.participant_id.strip()
-    reason = args.reason.strip()
-    effective_day = date.fromisoformat(args.effective_day)
-
-    if not reason:
-        raise ValueError("reason is required")
-
-    path = data_path("memberships.json")
-    rows = load_list(path)
-
-    idx = find_membership_index(rows, cycle_id=cycle_id, participant_id=participant_id)
-    if idx is None:
-        raise ValueError(f"Membership not found: cycle={cycle_id} participant={participant_id}")
-
-    rows[idx]["active_in_cycle"] = False
-    rows[idx]["inactive_reason"] = "manual"
-    rows[idx]["inactive_effective_score_day"] = effective_day.isoformat()
-
-    save_list(path, rows)
-
-    append_membership_event(
-        path=data_path("membership_events.json"),
-        cycle_id=cycle_id,
-        participant_id=participant_id,
+    row = record_manual_lifecycle_event(
+        cycle_id=args.cycle_id.strip(),
+        participant_id=args.participant_id.strip(),
         event_type="manual_inactive",
-        effective_score_day=effective_day,
-        reason=reason,
-        created_at=datetime.now(RUNTIME_TZ),
+        effective_score_day=date.fromisoformat(args.effective_day),
+        reason=args.reason,
+        as_of=datetime.now(RUNTIME_TZ),
+        tz=RUNTIME_TZ,
         actor=RUNTIME_ADMIN_NAME,
     )
 
-    print(f"Deactivated membership: cycle={cycle_id} participant={participant_id} effective_day={effective_day.isoformat()}")
+    print(
+        f"Recorded manual inactivity: "
+        f"cycle={row['cycle_id']} "
+        f"participant={row['participant_id']} "
+        f"effective_day={row['effective_score_day']}"
+    )
+
     return 0
 
-def _resolve_cycle_for_date_range(
-        cycle_id: str,
-        from_day: date,
-        to_day: date,
-) -> Cycle:
+def cmd_system_reconcile_lifecycle(args: argparse.Namespace) -> int:
+    """Reconcile lifecycle history for an active or closed cycle."""
+    cycle_id = args.cycle_id.strip()
+
     cycles = load_cycles(load_list(data_path("cycles.json")))
 
     cycle = next(
@@ -264,221 +242,22 @@ def _resolve_cycle_for_date_range(
     if cycle is None:
         raise ValueError("Cycle not found")
 
-    if from_day > to_day:
-        raise ValueError("Invalid date range")
-
-    if from_day < cycle.start_day or to_day > cycle.end_day:
-        raise ValueError("Date range outside cycle")
-
-    return cycle
-
-def cmd_system_apply_auto_inactive(args: argparse.Namespace) -> int:
-    cycle_id = args.cycle_id.strip()
-    from_day = date.fromisoformat(args.from_day)
-    to_day = date.fromisoformat(args.to_day)
-
-    cycle = _resolve_cycle_for_date_range(
-        cycle_id=cycle_id,
-        from_day=from_day,
-        to_day=to_day,
-    )
-
     as_of = datetime.now(RUNTIME_TZ)
 
-    memberships_path = data_path("memberships.json")
-    events_path = data_path("membership_events.json")
+    if cycle_status(cycle, as_of, RUNTIME_TZ) == "planned":
+        raise ValueError("Cycle has not started")
 
-    membership_rows = load_list(memberships_path)
-    submissions = load_submissions(load_list(data_path("submissions.json")))
-    corrections = load_corrections(load_list(data_path("corrections.json")))
-    existing_event_rows = load_list(events_path)
-
-    memberships = load_memberships(membership_rows)
-
-    # Only operate on memberships for the requested cycle
-    cycle_memberships = [m for m in memberships if m.cycle_id == cycle_id]
-    participant_ids = sorted({m.participant_id for m in cycle_memberships})
-
-    valid_submissions = filter_valid_submissions(
-        submissions=submissions,
-        memberships=cycle_memberships,
-        cycle=cycle,
-        as_of=as_of,
-        tz=RUNTIME_TZ
-    )
-
-    daily = compute_daily_scores(
-        participant_ids=participant_ids,
-        submissions=valid_submissions,
-        tz=RUNTIME_TZ,
-        cycle_start=from_day,
-        cycle_end=to_day,
-        missing_points=-3,
-        corrections=corrections,
-    )
-
-    updates = detect_auto_inactive(
-        daily=daily,
-        cycle_start=from_day,
-        cycle_end=to_day,
-        as_of=as_of,
-        tz=RUNTIME_TZ,
-        streak_required=4,
-    )
-
-    if not updates:
-        print(f"No auto-inactive updates for cycle={cycle_id}")
-        return 0
-
-    updated_cycle_memberships = apply_auto_inactive(cycle_memberships, updates)
-
-    # Merge updated cycle memberships back into the full membership list
-    updated_by_key = {(m.cycle_id, m.participant_id): m for m in updated_cycle_memberships}
-
-    new_membership_rows = []
-    for row in membership_rows:
-        key = (row["cycle_id"], row["participant_id"])
-        if key in updated_by_key:
-            m = updated_by_key[key]
-            new_membership_rows.append(
-                {
-                    "cycle_id": m.cycle_id,
-                    "participant_id": m.participant_id,
-                    "active_in_cycle": m.active_in_cycle,
-                    "joined_at": m.joined_at.isoformat(),
-                    "left_at": m.left_at.isoformat() if m.left_at else None,
-                    "inactive_reason": m.inactive_reason,
-                    "inactive_effective_score_day": (
-                        m.inactive_effective_score_day.isoformat()
-                        if m.inactive_effective_score_day
-                        else None
-                    ),
-                }
-            )
-        else:
-            new_membership_rows.append(row)
-
-    save_list(memberships_path, new_membership_rows)
-
-    written = append_missing_auto_inactive_events(
-        path=events_path,
-        existing_rows=existing_event_rows,
-        cycle_id=cycle_id,
-        updates=updates,
-        created_at=datetime.now(RUNTIME_TZ),
-    )
-
-    print(
-        f"Applied auto-inactive for cycle={cycle_id}: "
-        f"{len(updates)} membership update(s), {len(written)} new event(s)"
-    )
-    return 0
-
-def cmd_system_apply_auto_reactivate(args: argparse.Namespace) -> int:
-    cycle_id = args.cycle_id.strip()
-    from_day = date.fromisoformat(args.from_day)
-    to_day = date.fromisoformat(args.to_day)
-
-    cycle = _resolve_cycle_for_date_range(
-        cycle_id=cycle_id,
-        from_day=from_day,
-        to_day=to_day,
-    )
-
-    as_of = datetime.now(RUNTIME_TZ)
-
-    memberships_path = data_path("memberships.json")
-    events_path = data_path("membership_events.json")
-
-    membership_rows = load_list(memberships_path)
-    submissions = load_submissions(load_list(data_path("submissions.json")))
-    corrections = load_corrections(load_list(data_path("corrections.json")))
-    existing_event_rows = load_list(events_path)
-
-    memberships = load_memberships(membership_rows)
-
-    # Only operate on memberships for the requested cycle
-    cycle_memberships = [m for m in memberships if m.cycle_id == cycle_id]
-    participant_ids = sorted({m.participant_id for m in cycle_memberships})
-
-    valid_submissions = filter_valid_submissions(
-        submissions=submissions,
-        memberships=cycle_memberships,
+    written = reconcile_cycle_lifecycle(
         cycle=cycle,
         as_of=as_of,
         tz=RUNTIME_TZ,
     )
 
-    daily = compute_daily_scores(
-        participant_ids=participant_ids,
-        submissions=valid_submissions,
-        tz=RUNTIME_TZ,
-        cycle_start=from_day,
-        cycle_end=to_day,
-        missing_points=-3,
-        corrections=corrections,
-    )
-
-    updates = detect_auto_reactivate(
-        memberships=cycle_memberships,
-        daily=daily,
-        from_day=from_day,
-        to_day=to_day,
-    )
-
-    if not updates:
-        print(f"No auto-reactivation updates for cycle={cycle_id}")
-        return 0
-
-    # Apply reactivation to the matching memberships
-    updated_cycle_memberships = cycle_memberships
-    for participant_id, effective_day in updates.items():
-        updated_cycle_memberships = reactivate_member(
-            memberships=updated_cycle_memberships,
-            participant_id=participant_id,
-            effective_day=effective_day,
-            reason="Auto-reactivated by valid submission",
-        )
-
-    updated_by_key = {(m.cycle_id, m.participant_id): m for m in updated_cycle_memberships}
-
-    new_membership_rows = []
-    for row in membership_rows:
-        key = (row["cycle_id"], row["participant_id"])
-        if key in updated_by_key:
-            m = updated_by_key[key]
-            new_membership_rows.append(
-                {
-                    "cycle_id": m.cycle_id,
-                    "participant_id": m.participant_id,
-                    "active_in_cycle": m.active_in_cycle,
-                    "joined_at": m.joined_at.isoformat(),
-                    "left_at": m.left_at.isoformat() if m.left_at else None,
-                    "inactive_reason": m.inactive_reason,
-                    "inactive_effective_score_day": (
-                        m.inactive_effective_score_day.isoformat()
-                        if m.inactive_effective_score_day
-                        else None
-                    ),
-                }
-            )
-        else:
-            new_membership_rows.append(row)
-
-    save_list(memberships_path, new_membership_rows)
-
-    written = append_missing_auto_reactivate_events(
-        path=events_path,
-        existing_rows=existing_event_rows,
-        cycle_id=cycle_id,
-        updates=updates,
-        created_at=datetime.now(RUNTIME_TZ),
-    )
-
     print(
-        f"Applied auto-reactivation for cycle={cycle_id}: "
-        f"{len(updates)} membership update(s), {len(written)} new event(s)"
+        f"Lifecycle reconciled for cycle={cycle_id}: "
+        f"{len(written)} new event(s)"
     )
+
     return 0
 
 def cmd_cycle_create(args: argparse.Namespace) -> int:
@@ -655,17 +434,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_system = sub.add_parser("system", help="System maintenance commands")
     system_sub = p_system.add_subparsers(dest="system_cmd", required=True)
 
-    s_auto = system_sub.add_parser("apply-auto-inactive", help="Detect and apply auto-inactive updates")
-    s_auto.add_argument("--cycle-id", required=True)
-    s_auto.add_argument("--from", dest="from_day", required=True, help="YYYY-MM-DD")
-    s_auto.add_argument("--to", dest="to_day", required=True, help="YYYY-MM-DD")
-    s_auto.set_defaults(func=cmd_system_apply_auto_inactive)
-
-    s_reactivate = system_sub.add_parser("apply-auto-reactivate", help="Detect and apply auto-reactivation updates")
-    s_reactivate.add_argument("--cycle-id", required=True)
-    s_reactivate.add_argument("--from", dest="from_day", required=True, help="YYYY-MM-DD")
-    s_reactivate.add_argument("--to", dest="to_day", required=True, help="YYYY-MM-DD")
-    s_reactivate.set_defaults(func=cmd_system_apply_auto_reactivate)
+    s_reconcile = system_sub.add_parser(
+        "reconcile-lifecycle",
+        help="Reconcile automatic membership lifecycle transitions",
+    )
+    s_reconcile.add_argument("--cycle-id", required=True)
+    s_reconcile.set_defaults(func=cmd_system_reconcile_lifecycle)
 
     s_demo = system_sub.add_parser(
         "generate-demo-data",

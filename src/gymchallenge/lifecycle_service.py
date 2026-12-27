@@ -1,16 +1,27 @@
 """Shared lifecycle evaluation, reconciliation, and persistence services."""
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from dataclasses import replace
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from .cycle_timeline import cycle_status
 from .data_paths import data_path
 from .models import Cycle, Membership, Submission, MembershipEvent
 from .lifecycle_evaluator import LifecycleTransition, evaluate_lifecycle
-from .loaders import load_memberships, load_submissions, load_membership_events
+from .loaders import(
+    load_cycles,
+    load_memberships,
+    load_submissions,
+    load_membership_events,
+)
+from .membership_event_ops import append_membership_event
 from .submission_ops import filter_valid_submissions
 from .scoring_engine import apply_auto_inactive, compute_daily_scores, reactivate_member
-from .scoring_time import last_completed_score_day
+from .scoring_time import(
+    first_eligible_score_day,
+    last_completed_score_day,
+    last_eligible_score_day,
+)
 from .storage_json import load_list, save_list
 from .system_event_ops import append_missing_lifecycle_events
 
@@ -264,3 +275,86 @@ def reconcile_cycle_lifecycle(
         save_list(memberships_path, membership_rows)
 
     return written
+
+def record_manual_lifecycle_event(
+    cycle_id: str,
+    participant_id: str,
+    event_type: str,
+    effective_score_day: date,
+    reason: str,
+    as_of: datetime,
+    tz: ZoneInfo,
+    actor: str,
+) -> dict[str, Any]:
+    """Validate and record a manual membership lifecycle event."""
+    reason = reason.strip()
+
+    if not reason:
+        raise ValueError("reason is required")
+
+    if event_type not in {"manual_inactive", "manual_reactivate"}:
+        raise ValueError("Invalid manual lifecycle event type")
+
+    cycles = load_cycles(load_list(data_path("cycles.json")))
+
+    cycle = next(
+        (c for c in cycles if c.cycle_id == cycle_id),
+        None,
+    )
+
+    if cycle is None:
+        raise ValueError("Cycle not found")
+
+    status = cycle_status(cycle, as_of, tz)
+
+    memberships = load_memberships(
+        load_list(data_path("memberships.json"))
+    )
+
+    membership = next(
+        (
+            m for m in memberships
+            if m.cycle_id == cycle_id
+            and m.participant_id == participant_id
+        ),
+        None,
+    )
+
+    if membership is None:
+        raise ValueError("Membership not found")
+
+    if not cycle.start_day <= effective_score_day <= cycle.end_day:
+        raise ValueError("Effective score day outside cycle")
+
+    if effective_score_day < first_eligible_score_day(
+        membership.joined_at, tz
+    ):
+        raise ValueError("Effective score day before membership eligibility")
+
+    if (
+        membership.left_at is not None
+        and effective_score_day > last_eligible_score_day(
+            membership.left_at, tz
+        )
+    ):
+        raise ValueError("Effective score day after membership eligibility")
+
+    row = append_membership_event(
+        path=data_path("membership_events.json"),
+        cycle_id=cycle_id,
+        participant_id=participant_id,
+        event_type=event_type,
+        effective_score_day=effective_score_day,
+        reason=reason,
+        created_at=as_of,
+        actor=actor,
+    )
+
+    if status != "planned":
+        reconcile_cycle_lifecycle(
+            cycle=cycle,
+            as_of=as_of,
+            tz=tz,
+        )
+
+    return row

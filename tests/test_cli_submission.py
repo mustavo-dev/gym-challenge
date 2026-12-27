@@ -4,6 +4,9 @@ from argparse import Namespace
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 from unittest.mock import patch
+
+from tests.helpers import freeze_time
+
 from src.gymchallenge.models import Cycle, Membership, Submission
 from src.main import cmd_submission_add
 
@@ -19,6 +22,14 @@ TEST_CYCLE = Cycle(
 )
 
 class CliSubmissionTests(unittest.TestCase):
+    def setUp(self) -> None:
+        lifecycle_patch = patch(
+            "src.main.reconcile_cycle_lifecycle",
+            return_value=[],
+        )
+        self.mock_reconcile = lifecycle_patch.start()
+        self.addCleanup(lifecycle_patch.stop)
+
     def test_submission_rejects_departed_participant(self):
         membership_departed = Membership(
             cycle_id="c1",
@@ -53,6 +64,7 @@ class CliSubmissionTests(unittest.TestCase):
                 cmd_submission_add(args)
 
         mock_append_row.assert_not_called()
+        self.mock_reconcile.assert_not_called()
 
     def test_submission_rejects_non_member(self):
         membership_other_cycle = Membership(
@@ -88,6 +100,7 @@ class CliSubmissionTests(unittest.TestCase):
                 cmd_submission_add(args)
 
         mock_append_row.assert_not_called()
+        self.mock_reconcile.assert_not_called()
 
     def test_submission_rejects_before_joining(self):
         membership_future = Membership(
@@ -123,6 +136,7 @@ class CliSubmissionTests(unittest.TestCase):
                 cmd_submission_add(args)
 
         mock_append_row.assert_not_called()
+        self.mock_reconcile.assert_not_called()
 
     def test_submission_accepts_eligible_participant(self):
         membership_departed = Membership(
@@ -142,7 +156,12 @@ class CliSubmissionTests(unittest.TestCase):
             submitted_at="2026-03-05T20:15:00+01:00",
         )
 
-        with patch(
+        fake_now = datetime(2026, 3, 9, 12, 0, tzinfo=BERLIN)
+
+        with freeze_time(
+            fake_now,
+            "src.main.datetime",
+        ), patch(
             "src.main.load_list",
             return_value=[],
         ), patch(
@@ -160,6 +179,11 @@ class CliSubmissionTests(unittest.TestCase):
         ), patch(
             "src.gymchallenge.submission_service.append_row",
         ) as mock_append_row:
+            def reconcile_after_submission(**kwargs):
+                mock_append_row.assert_called_once()
+                return []
+
+            self.mock_reconcile.side_effect = reconcile_after_submission
             result = cmd_submission_add(args)
 
         self.assertEqual(result, 0)
@@ -172,6 +196,11 @@ class CliSubmissionTests(unittest.TestCase):
         self.assertEqual(recorded_row["points"], 3)
         self.assertEqual(recorded_row["submitted_at"], args.submitted_at)
         self.assertEqual(recorded_row["source"], "manual")
+        self.mock_reconcile.assert_called_once_with(
+            cycle=TEST_CYCLE,
+            as_of=fake_now,
+            tz=BERLIN,
+        )
 
     def test_submission_rejects_closed_window(self):
         membership_departed = Membership(
@@ -210,6 +239,7 @@ class CliSubmissionTests(unittest.TestCase):
                 cmd_submission_add(args)
 
         mock_append_row.assert_not_called()
+        self.mock_reconcile.assert_not_called()
 
     def test_submission_accepts_window_opening(self):
         membership_departed = Membership(
@@ -300,6 +330,7 @@ class CliSubmissionTests(unittest.TestCase):
                 cmd_submission_add(args)
 
         mock_append_row.assert_not_called()
+        self.mock_reconcile.assert_not_called()
 
     def test_submission_rejects_after_cycle(self):
         membership_active = Membership(
@@ -341,6 +372,7 @@ class CliSubmissionTests(unittest.TestCase):
                 cmd_submission_add(args)
 
         mock_append_row.assert_not_called()
+        self.mock_reconcile.assert_not_called()
 
     def test_submission_rejects_before_cycle(self):
         membership_active = Membership(
@@ -382,6 +414,7 @@ class CliSubmissionTests(unittest.TestCase):
                 cmd_submission_add(args)
 
         mock_append_row.assert_not_called()
+        self.mock_reconcile.assert_not_called()
 
     def test_submission_accepts_final_cycle_morning(self):
         membership_active = Membership(
@@ -484,6 +517,7 @@ class CliSubmissionTests(unittest.TestCase):
                 cmd_submission_add(args)
 
         mock_append_row.assert_not_called()
+        self.mock_reconcile.assert_not_called()
 
     def test_submission_rejects_invalid_points(self):
         membership_departed = Membership(
@@ -525,3 +559,4 @@ class CliSubmissionTests(unittest.TestCase):
                 cmd_submission_add(args)
 
         mock_append_row.assert_not_called()
+        self.mock_reconcile.assert_not_called()
