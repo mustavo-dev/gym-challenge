@@ -1487,3 +1487,184 @@ class TestLifecycleService(unittest.TestCase):
 
                     mock_append.assert_not_called()
                     mock_reconcile.assert_not_called()
+
+    def test_cycle_reconciliation_respects_archive_history(self):
+        with tempfile.TemporaryDirectory() as td:
+            memberships_path = os.path.join(td, "memberships.json")
+            submissions_path = os.path.join(td, "submissions.json")
+            events_path = os.path.join(td, "membership_events.json")
+            system_events_path = os.path.join(td, "system_events.json")
+
+            membership_row = {
+                "cycle_id": "c1",
+                "participant_id": "p1",
+                "active_in_cycle": True,
+                "joined_at": TEST_MEMBERSHIP.joined_at.isoformat(),
+                "left_at": None,
+                "inactive_reason": None,
+                "inactive_effective_score_day": None,
+            }
+
+            system_events = [
+                {
+                    "event_id": "archive1",
+                    "participant_id": "p1",
+                    "event_type": "participant_archived",
+                    "created_at": "2026-03-04T13:00:00+01:00",
+                    "reason": "Administrative archive",
+                    "actor": "test-admin",
+                },
+                {
+                    "event_id": "restore1",
+                    "participant_id": "p1",
+                    "event_type": "participant_restored",
+                    "created_at": "2026-03-07T09:00:00+01:00",
+                    "reason": "Administrative restoration",
+                    "actor": "test-admin",
+                },
+            ]
+
+            save_list(memberships_path, [membership_row])
+            save_list(events_path, [])
+            save_list(system_events_path, system_events)
+
+            save_list(
+                submissions_path,
+                [
+                    {
+                        "submission_id": "invalid1",
+                        "cycle_id": "c1",
+                        "participant_id": "p1",
+                        "submitted_at": "2026-03-06T21:00:00+01:00",
+                        "points": 5,
+                        "source": "ui",
+                    }
+                ],
+            )
+
+            with patch(
+                "src.gymchallenge.lifecycle_service.data_path",
+                side_effect=lambda filename: os.path.join(td, filename),
+            ):
+                during_archive = reconcile_cycle_lifecycle(
+                    cycle=TEST_CYCLE,
+                    as_of=datetime(2026, 3, 6, 12, 0, tzinfo=BERLIN),
+                    tz=BERLIN,
+                )
+
+                self.assertEqual(during_archive, [])
+                self.assertEqual(load_list(events_path), [])
+                self.assertEqual(
+                    load_list(memberships_path),
+                    [membership_row],
+                )
+
+                after_restoration = reconcile_cycle_lifecycle(
+                    cycle=TEST_CYCLE,
+                    as_of=datetime(2026, 3, 10, 12, 0, tzinfo=BERLIN),
+                    tz=BERLIN,
+                )
+
+                repeated = reconcile_cycle_lifecycle(
+                    cycle=TEST_CYCLE,
+                    as_of=datetime(2026, 3, 10, 12, 0, tzinfo=BERLIN),
+                    tz=BERLIN,
+                )
+
+            self.assertEqual(len(after_restoration), 1)
+            self.assertEqual(
+                after_restoration[0]["event_type"],
+                "auto_inactive",
+            )
+            self.assertEqual(
+                after_restoration[0]["effective_score_day"],
+                "2026-03-10",
+            )
+
+            self.assertEqual(repeated, [])
+            self.assertEqual(load_list(events_path), after_restoration)
+            self.assertEqual(load_list(system_events_path), system_events)
+
+            self.assertEqual(
+                load_list(memberships_path),
+                [
+                    {
+                        **membership_row,
+                        "active_in_cycle": False,
+                        "inactive_reason": "auto",
+                        "inactive_effective_score_day": "2026-03-10",
+                    }
+                ],
+            )
+
+    def test_archive_history_mismatch_prevents_reconciliation(self):
+        with tempfile.TemporaryDirectory() as td:
+            stored_data = {
+                "participants.json": [
+                    {
+                        "participant_id": "p1",
+                        "archived": True,
+                    }
+                ],
+                "memberships.json": [
+                    {
+                        "cycle_id": "c1",
+                        "participant_id": "p1",
+                        "active_in_cycle": True,
+                        "joined_at": TEST_MEMBERSHIP.joined_at.isoformat(),
+                        "left_at": None,
+                        "inactive_reason": None,
+                        "inactive_effective_score_day": None,
+                    }
+                ],
+                "cycles.json": [
+                    {
+                        "cycle_id": TEST_CYCLE.cycle_id,
+                        "name": TEST_CYCLE.name,
+                        "start_day": TEST_CYCLE.start_day.isoformat(),
+                        "end_day": TEST_CYCLE.end_day.isoformat(),
+                        "created_at": TEST_CYCLE.created_at.isoformat(),
+                    }
+                ],
+                "membership_events.json": [],
+                "system_events.json": [],
+                "submissions.json": [],
+            }
+
+            for filename, rows in stored_data.items():
+                save_list(os.path.join(td, filename), rows)
+
+            with patch(
+                "src.gymchallenge.lifecycle_service.data_path",
+                side_effect=lambda filename: os.path.join(td, filename),
+            ):
+                with self.assertRaisesRegex(
+                    ValueError,
+                    "Archive history mismatch for participant 'p1'",
+                ):
+                    reconcile_cycle_lifecycle(
+                        cycle=TEST_CYCLE,
+                        as_of=datetime(2026, 3, 10, 12, 0, tzinfo=BERLIN),
+                        tz=BERLIN,
+                    )
+                with self.assertRaisesRegex(
+                    ValueError,
+                    "Archive history mismatch for participant 'p1'",
+                ):
+                    record_manual_lifecycle_event(
+                        cycle_id="c1",
+                        participant_id="p1",
+                        event_type="manual_inactive",
+                        effective_score_day=date(2026, 3, 10),
+                        reason="Administrative inactivity",
+                        as_of=datetime(2026, 3, 10, 12, 0, tzinfo=BERLIN),
+                        tz=BERLIN,
+                        actor="test-admin",
+                    )
+
+            for filename, expected_rows in stored_data.items():
+                with self.subTest(filename=filename):
+                    self.assertEqual(
+                        load_list(os.path.join(td, filename)),
+                        expected_rows,
+                    )

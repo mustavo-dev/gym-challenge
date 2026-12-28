@@ -1,6 +1,7 @@
 from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
 
+from .archive_timeline import ArchiveTimeline
 from .models import Cycle, Membership, Submission
 from .scoring_time import score_day_for_timestamp
 from .scoring_rules import daily_points_in_range
@@ -115,27 +116,38 @@ def validate_submission(
     return score_day
 
 def filter_valid_submissions(
-        submissions: list[Submission],
-        memberships: list[Membership],
-        cycle: Cycle,
-        as_of: datetime,
-        tz: ZoneInfo,
+    submissions: list[Submission],
+    memberships: list[Membership],
+    cycle: Cycle,
+    as_of: datetime,
+    tz: ZoneInfo,
+    archive_timelines: dict[str, ArchiveTimeline] | None = None,
 ) -> list[Submission]:
 
     if as_of.tzinfo is None or as_of.utcoffset() is None:
         raise ValueError("as_of must be timezone-aware")
 
     valid_submissions = []
+    archive_timelines = archive_timelines or {}
 
     for submission in submissions:
         if submission.submitted_at.tzinfo is None or submission.submitted_at.utcoffset() is None:
             raise ValueError("submitted_at must be timezone-aware")
 
-    sorted_submissions = sorted(submissions, key=lambda submission: submission.submitted_at.astimezone(timezone.utc))
+    sorted_submissions = sorted(
+        submissions,
+        key=lambda submission: submission.submitted_at.astimezone(timezone.utc),
+    )
 
     for submission in sorted_submissions:
         if submission.submitted_at.astimezone(timezone.utc) > as_of.astimezone(timezone.utc):
             continue
+
+        timeline = archive_timelines.get(submission.participant_id)
+
+        if timeline is not None and timeline.is_archived_at(submission.submitted_at):
+            continue
+
         try:
             validate_submission(
                 cycle_id=submission.cycle_id,
@@ -149,6 +161,7 @@ def filter_valid_submissions(
             )
         except SubmissionValidationError:
             continue
+
         valid_submissions.append(submission)
 
     return valid_submissions

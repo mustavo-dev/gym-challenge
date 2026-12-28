@@ -1,6 +1,6 @@
 # CLI Specification
 
-## cycle
+## `cycle`
 
 - `cycle create --season <spring|summer|fall|winter> --year <YYYY> --start <YYYY-MM-DD> --end <YYYY-MM-DD>`
 - `cycle list`
@@ -12,29 +12,31 @@
 - A cycle cannot be created if its active window overlaps an existing cycle's active window
 - Only one cycle may be active at a time
 
-### cycle show
+### `cycle show`
 
 Displays detailed information about a specific cycle.
 
 Example:
 
+```bash
 python3 -m src.main cycle show --cycle-id fall26
+```
 
 Output includes:
 
-- cycle_id
-- name
-- start_day
-- end_day
-- derived cycle status (planned | active | closed)
-- cycle active window
-- summary counts (participants, submissions, events)
+- `cycle_id`
+- Name
+- `start_day`
+- `end_day`
+- Derived cycle status (planned | active | closed)
+- Cycle active window
+- Summary counts (participants, submissions, events)
 
 This command is intended for administrative inspection and debugging.
 
-## participant
+## `participant`
 
-### participant add
+### `participant add`
 
 Registers a new participant.
 
@@ -46,13 +48,11 @@ python3 -m src.main participant add \
 
 Both arguments are required.
 
-The application generates a participant identifier used
-by subsequent membership, submission, and correction
-operations.
+The application generates a participant identifier used by subsequent membership, submission, and correction operations.
 
-## membership
+## `membership`
 
-### membership add
+### `membership add`
 
 Adds an existing participant to a challenge cycle.
 
@@ -64,36 +64,28 @@ python3 -m src.main membership add \
 
 Both arguments are required.
 
-Membership eligibility is established using the recorded
-join timestamp and configured scoring-window rules.
+Membership eligibility is established using the recorded join timestamp and configured scoring-window rules.
 
 ### Membership State Changes
 
-Administrative membership state changes are recorded as
-historical membership events.
+Administrative membership state changes are recorded as historical membership events.
 
 Supported lifecycle commands:
 
 - `membership deactivate --cycle-id <id> --participant-id <id> --effective-day YYYY-MM-DD --reason "..."`
 - `membership reactivate --cycle-id <id> --participant-id <id> --effective-day YYYY-MM-DD --reason "..."`
 
-Both commands require an existing cycle, an existing
-membership, an eligible effective score day, and a nonblank
-administrative reason.
+Both commands require an existing cycle, an existing membership, an eligible effective score day, and a nonblank administrative reason.
 
-Administrative identity and event creation timestamps use
-runtime configuration.
+Administrative identity and event creation timestamps use runtime configuration.
 
-Previous membership events are preserved. Current membership
-state is reconciled from applicable administrative events
-and reconstructed automatic lifecycle transitions.
+Previous membership events are preserved. Current membership state is reconciled from applicable administrative events and reconstructed automatic lifecycle transitions.
 
-Future-effective administrative events do not change current
-membership state before becoming applicable.
+Future-effective administrative events do not change current membership state before becoming applicable.
 
-## submission
+## `submission`
 
-### submission add
+### `submission add`
 
 Records a participant score submission.
 
@@ -112,8 +104,7 @@ Required arguments:
 
 Optional argument:
 
-- `--submitted-at` — ISO 8601 submission timestamp.
-  Defaults to the current runtime timestamp.
+- `--submitted-at` — ISO 8601 submission timestamp. Defaults to the current runtime timestamp.
 
 Example with an explicit historical submission timestamp:
 
@@ -128,30 +119,23 @@ python3 -m src.main submission add \
 ### Submission Rules
 
 - The specified cycle and membership must exist.
-- The participant must be eligible at the submission
-  timestamp.
+- The participant must be eligible at the submission timestamp.
 - The submission timestamp must be timezone-aware.
-- The submission must fall within a valid scoring window
-  and cycle score-day range.
+- The submission must fall within a valid scoring window and cycle score-day range.
 - Points must be between -3 and 5, inclusive.
-- Duplicate submissions for the same participant, cycle,
-  and score day are rejected.
+- Duplicate submissions for the same participant, cycle, and score day are rejected.
 
-The CLI and Flask UI use shared submission validation
-and persistence.
+The CLI and Flask UI use shared submission validation and persistence.
 
-Successful CLI submissions trigger lifecycle reconciliation
-using the current evaluation timestamp.
+Successful CLI submissions trigger lifecycle reconciliation using the current evaluation timestamp.
 
-A valid submission from an eligible inactive member can
-produce automatic reactivation.
+A valid submission from an eligible inactive member can produce automatic reactivation.
 
-## system
+## `system`
 
-### system reconcile-lifecycle
+### `system reconcile-lifecycle`
 
-Reconstructs and reconciles membership lifecycle transitions
-for a selected cycle.
+Reconstructs and reconciles membership lifecycle transitions for a selected cycle.
 
 ```bash
 python3 -m src.main system reconcile-lifecycle \
@@ -165,24 +149,18 @@ Rules:
 - Active and closed cycles may be reconciled.
 - Reconciliation uses the configured gym timezone.
 - Membership history is evaluated chronologically.
-- Automatic inactivity and submission-based reactivation are
-  processed together.
+- Automatic inactivity and submission-based reactivation are processed together.
 - Missing automatic membership events are persisted.
-- Membership records are updated when their derived state
-  changes.
+- Membership records are updated when their derived state changes.
 - Repeated reconciliation must not create duplicate events.
 
-This command replaces the former separate automatic
-inactivity and automatic reactivation commands.
+This command replaces the former separate automatic inactivity and automatic reactivation commands.
 
-Date-range arguments are no longer required because
-reconciliation evaluates the membership's eligible cycle
-history through the current evaluation timestamp.
+Date-range arguments are no longer required because reconciliation evaluates the membership's eligible cycle history through the current evaluation timestamp.
 
-### system generate-demo-data
+### `system generate-demo-data`
 
-Generates a deterministic demonstration dataset for
-development and validation purposes.
+Generates a deterministic demonstration dataset for development and validation purposes.
 
 Command help:
 
@@ -202,23 +180,19 @@ Optional arguments:
 - `--seed`
 - `--miss-rate`
 
-This command is intended for controlled development
-and test environments.
+This command is intended for controlled development and test environments.
 
-Demo data generation must not be executed against a live
-customer dataset.
+Demo data generation must not be executed against a live customer dataset.
 
 Known status:
 
-The demo data generator currently has two outstanding
-automated test errors requiring investigation.
+The demo data generator currently has two outstanding automated test errors requiring investigation.
 
-Its retention and operational suitability must be reviewed
-before release.
+Its retention and operational suitability must be reviewed before release.
 
-## correction
+## `correction`
 
-### correction add
+### `correction add`
 
 Records an administrative score correction.
 
@@ -237,29 +211,24 @@ All five arguments are required.
 
 - The specified cycle must exist.
 - The participant must belong to the specified cycle.
-- The score day must fall within the cycle date range and the
-  participant's historical membership eligibility period.
+- The score day must fall within the cycle date range and the participant's historical membership eligibility period.
 - The scoring window for the requested score day must have closed.
 - Replacement points must be between -3 and 5, inclusive.
 - A nonblank administrative reason is required.
 
-Historically eligible score days may be corrected regardless of
-the participant's current inactive status.
+Historically eligible score days may be corrected regardless of the participant's current inactive status.
 
-Corrections are appended as new records without modifying original
-submissions or previous correction records.
+Corrections are appended as new records without modifying original submissions or previous correction records.
 
 The latest correction takes precedence during score computation.
 
-The correction creation timestamp and admin identity are obtained
-from runtime configuration and configured timezone behavior.
+The correction creation timestamp and admin identity are obtained from runtime configuration and configured timezone behavior.
 
-The CLI uses the same correction validation and persistence
-service as the Flask admin UI.
+The CLI uses the same correction validation and persistence service as the Flask admin UI.
 
 Invalid corrections are rejected before correction persistence.
 
-## report
+## `report`
 
 Generates and exports a leaderboard for a selected cycle.
 
@@ -271,20 +240,15 @@ Optional argument:
 
 - `--include-inactive`
 
-Report generation reconciles the selected cycle's lifecycle
-before computing leaderboard results.
+Report generation reconciles the selected cycle's lifecycle before computing leaderboard results.
 
-The reporting period is derived from the cycle dates,
-configured gym timezone, and current evaluation timestamp.
+The reporting period is derived from the cycle dates, configured gym timezone, and current evaluation timestamp.
 
 Closed cycles use their complete score-day range.
 
-Active cycles include completed score days and applicable
-current score-day participation without prematurely applying
-missed-day penalties.
+Active cycles include completed score days and applicable current score-day participation without prematurely applying missed-day penalties.
 
-Reports exclude archived participants from normal export
-paths and exclude inactive members unless explicitly requested.
+Reports exclude archived participants from normal export paths and exclude inactive members unless explicitly requested.
 
 CSV exports are written to:
 
@@ -298,3 +262,17 @@ CSV columns:
 - Total Points
 
 The CLI and Flask UI use the same backend report service.
+
+## Archive-Aware Submission and Reporting Behavior
+
+The CLI uses the same shared archive-aware submission, scoring, and lifecycle services as the Flask UI.
+
+Currently archived participants cannot record new submissions, including backdated submissions.
+
+For restored participants, historical submissions are validated against the archival state at their actual submission timestamp.
+
+Invalid historical submissions do not prevent a legitimate submission for the same score day.
+
+Report generation and lifecycle reconciliation respect historical archival exemptions and restoration streak resets.
+
+If stored participant archival state contradicts the archive and restoration event history, the affected cycle must not be reconciled or reported until the inconsistency has been resolved.

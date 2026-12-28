@@ -4,6 +4,11 @@ from dataclasses import replace
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from .archive_timeline import(
+    ArchiveTimeline,
+    build_archive_timelines,
+    validate_archive_consistency,
+)
 from .cycle_timeline import cycle_status
 from .data_paths import data_path
 from .models import Cycle, Membership, Submission, MembershipEvent
@@ -12,6 +17,7 @@ from .loaders import(
     load_cycles,
     load_memberships,
     load_submissions,
+    load_system_events,
     load_membership_events,
 )
 from .membership_event_ops import append_membership_event
@@ -32,6 +38,7 @@ def collect_lifecycle_transitions(
     events: list[MembershipEvent],
     as_of: datetime,
     tz: ZoneInfo,
+    archive_timelines: dict[str, ArchiveTimeline] | None = None,
 ) -> list[LifecycleTransition]:
     """
     Reconstruct automatic lifecycle transitions for the selected cycle.
@@ -42,6 +49,7 @@ def collect_lifecycle_transitions(
     Return chronologically ordered transitions without modifying or
     persisting the supplied data.
     """
+    archive_timelines = archive_timelines or {}
     cycle_memberships = [
         membership
         for membership in memberships
@@ -59,6 +67,7 @@ def collect_lifecycle_transitions(
         cycle=cycle,
         as_of=as_of,
         tz=tz,
+        archive_timelines=archive_timelines,
     )
 
     daily = compute_daily_scores(
@@ -68,6 +77,7 @@ def collect_lifecycle_transitions(
         cycle_start=cycle.start_day,
         cycle_end=cycle.end_day,
         missing_points=-3,
+        archive_timelines=archive_timelines,
     )
 
     transitions: list[LifecycleTransition] = []
@@ -81,6 +91,7 @@ def collect_lifecycle_transitions(
             as_of=as_of,
             tz=tz,
             events=events,
+            archive_timeline=archive_timelines.get(membership.participant_id),
         )
 
         transitions.extend(membership_transitions)
@@ -227,6 +238,32 @@ def reconcile_cycle_lifecycle(
     )
     events = load_membership_events(event_rows)
 
+    system_events = load_system_events(
+        load_list(data_path("system_events.json"))
+    )
+
+    participant_rows = load_list(data_path("participants.json"))
+
+    validate_archive_consistency(
+        participant_rows=participant_rows,
+        events=system_events,
+        participant_ids={
+            membership.participant_id
+            for membership in memberships
+            if membership.cycle_id == cycle.cycle_id
+        },
+    )
+
+    archive_timelines = build_archive_timelines(
+        participant_ids={
+            membership.participant_id
+            for membership in memberships
+            if membership.cycle_id == cycle.cycle_id
+        },
+        events=system_events,
+        as_of=as_of,
+    )
+
     transitions = collect_lifecycle_transitions(
         cycle=cycle,
         memberships=memberships,
@@ -234,6 +271,7 @@ def reconcile_cycle_lifecycle(
         events=events,
         as_of=as_of,
         tz=tz,
+        archive_timelines=archive_timelines,
     )
 
     memberships_changed = False
@@ -338,6 +376,21 @@ def record_manual_lifecycle_event(
         )
     ):
         raise ValueError("Effective score day after membership eligibility")
+
+    participant_rows = load_list(data_path("participants.json"))
+    system_events = load_system_events(
+        load_list(data_path("system_events.json"))
+    )
+
+    validate_archive_consistency(
+        participant_rows=participant_rows,
+        events=system_events,
+        participant_ids={
+            membership.participant_id
+            for membership in memberships
+            if membership.cycle_id == cycle_id
+        },
+    )
 
     row = append_membership_event(
         path=data_path("membership_events.json"),

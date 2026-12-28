@@ -1,6 +1,7 @@
 # gym-challenge
 
-**Current Version:** 1.2.0-dev
+**Current Version:** `1.2.0-dev`
+
 **Current Status:** Post-v1.2 acceptance trial repair phase. Shared lifecycle repair implemented and functionally verified. Remaining local repairs and acceptance validation are required before release.
 
 `gym-challenge` is a Python CLI and Flask UI application for managing recurring fitness challenges. It handles participants, cycle membership, daily score submissions, missed-day penalties, inactive and reactivation behavior, admin corrections, leaderboard reporting, and system history.
@@ -11,27 +12,23 @@ The project began as a way to replace a manual tracking process with a tool buil
 
 The system currently includes:
 
-* Participant management
-* Challenge cycle management
-* Cycle membership management
-* Daily participant score submission
-* Missed-submission penalties
-* Inactive and reactivation lifecycle behavior
-* Admin corrections
-* Leaderboard report generation
-* System archive and restore actions
-* Administrative history and event visibility
-* Configuration-driven challenge, gym, admin, and timezone values
+- Participant management
+- Challenge cycle management
+- Cycle membership management
+- Daily participant score submission
+- Missed-submission penalties
+- Inactive and reactivation lifecycle behavior
+- Admin corrections
+- Leaderboard report generation
+- System archive and restore actions
+- Administrative history and event visibility
+- Configuration-driven challenge, gym, admin, and timezone values
 
 ## Current Development State
 
-Version `1.2.0-dev` remains in active development following
-the seven-day acceptance trial that exposed scoring and
-membership lifecycle inconsistencies.
+Version `1.2.0-dev` remains in active development following the seven-day acceptance trial that exposed scoring and membership lifecycle inconsistencies.
 
-The shared membership lifecycle repair has now been
-implemented across the backend, CLI, Flask UI, and reporting
-services.
+The shared membership lifecycle repair has now been implemented across the backend, CLI, Flask UI, and reporting services.
 
 Completed repair work includes:
 
@@ -45,19 +42,13 @@ Completed repair work includes:
 - Consistent UI and CLI lifecycle behavior.
 - Correct historical leaderboard scoring.
 
-On December 28, 2026, accelerated integrated functional
-verification passed against commit `3a25f32`.
+On December 28, 2026, accelerated integrated functional verification passed against commit `3a25f32`.
 
-The verification exercised a 14-score-day cycle using real
-JSON persistence, Flask request handling, CLI command
-execution, and controlled evaluation timestamps.
+The verification exercised a 14-score-day cycle using real JSON persistence, Flask request handling, CLI command execution, and controlled evaluation timestamps.
 
-All 11 functional checkpoints passed, including two inactivity
-transitions, two reactivation transitions, and identical UI
-and CLI leaderboard results.
+All 11 functional checkpoints passed, including two inactivity transitions, two reactivation transitions, and identical UI and CLI leaderboard results.
 
-This verification does not replace sustained real-time
-acceptance testing.
+This verification does not replace sustained real-time acceptance testing.
 
 Current priorities are:
 
@@ -85,17 +76,11 @@ The second week-long trial validated repairs made after alpha testing. It expose
 
 ### v1.2 — Release-Candidate Validation Trial
 
-The third seven-day trial tested the repaired inactive and
-reactivation lifecycle. It confirmed some corrected behavior
-while exposing additional membership-state and leaderboard
-inconsistencies.
+The third seven-day trial tested the repaired inactive and reactivation lifecycle. It confirmed some corrected behavior while exposing additional membership-state and leaderboard inconsistencies.
 
-These lifecycle defects have since undergone a shared
-backend repair and accelerated functional verification.
+These lifecycle defects have since undergone a shared backend repair and accelerated functional verification.
 
-The next acceptance trial will span 14 score days to
-validate repeated inactivity and reactivation periods
-under sustained real-time application use.
+The next acceptance trial will span 14 score days to validate repeated inactivity and reactivation periods under sustained real-time application use.
 
 ## Configuration
 
@@ -125,11 +110,11 @@ The real `instance/config.py` file is excluded from Git and should not be commit
 
 Configuration controls:
 
-* `CHALLENGE_NAME` — challenge identity displayed in the UI
-* `GYM_NAME` — gym identity displayed in admin views
-* `ADMIN_NAME` — admin-facing identity and persisted admin metadata
-* `GYM_TIMEZONE` — scoring-window calculations, score-day logic, report cutoffs, and runtime timestamps
-* `SECRET_KEY` — Flask session and flash-message security
+- `CHALLENGE_NAME` — challenge identity displayed in the UI
+- `GYM_NAME` — gym identity displayed in admin views
+- `ADMIN_NAME` — admin-facing identity and persisted admin metadata
+- `GYM_TIMEZONE` — scoring-window calculations, score-day logic, report cutoffs, and runtime timestamps
+- `SECRET_KEY` — Flask session and flash-message security
 
 For the complete configuration model, see [`docs/configuration-and-release.md`](docs/configuration-and-release.md).
 
@@ -172,10 +157,7 @@ python3 run_ui.py
 
 ## Testing
 
-The repository includes automated unit and regression tests
-covering scoring, cycles, memberships, corrections, submissions,
-configuration, lifecycle behavior, storage, leaderboard
-generation, and UI services.
+The repository includes automated unit and regression tests covering scoring, cycles, memberships, corrections, submissions, configuration, lifecycle behavior, storage, leaderboard generation, and UI services.
 
 Run the full automated test suite from the repository root:
 
@@ -197,16 +179,11 @@ python3 -m unittest -v \
     tests.test_cli_report
 ```
 
-Integrated functional verification exercises actual
-application workflows and persistent runtime data in an
-isolated test environment.
+Integrated functional verification exercises actual application workflows and persistent runtime data in an isolated test environment.
 
-Acceptance-test evidence is preserved separately from the
-automated test suite so actual observed behavior can be
-compared against intended requirements.
+Acceptance-test evidence is preserved separately from the automated test suite so actual observed behavior can be compared against intended requirements.
 
-Automated tests and accelerated functional verification
-do not replace sustained real-time acceptance testing.
+Automated tests and accelerated functional verification do not replace sustained real-time acceptance testing.
 
 ## Project Structure
 
@@ -227,13 +204,13 @@ Runtime JSON files, generated CSV exports, and the real local configuration are 
 
 ## Supporting Documentation
 
-* [`docs/00-requirements.md`](docs/00-requirements.md)
-* [`docs/01-data-model.md`](docs/01-data-model.md)
-* [`docs/02-cli-spec.md`](docs/02-cli-spec.md)
-* [`docs/architecture_overview.md`](docs/architecture_overview.md)
-* [`docs/configuration-and-release.md`](docs/configuration-and-release.md)
-* [`docs/ui-architecture.md`](docs/ui-architecture.md)
-* [`docs/ui-runbook.md`](docs/ui-runbook.md)
+- [`docs/00-requirements.md`](docs/00-requirements.md)
+- [`docs/01-data-model.md`](docs/01-data-model.md)
+- [`docs/02-cli-spec.md`](docs/02-cli-spec.md)
+- [`docs/architecture_overview.md`](docs/architecture_overview.md)
+- [`docs/configuration-and-release.md`](docs/configuration-and-release.md)
+- [`docs/ui-architecture.md`](docs/ui-architecture.md)
+- [`docs/ui-runbook.md`](docs/ui-runbook.md)
 
 ## Release Direction
 
@@ -251,6 +228,4 @@ v1.2 local defect repair
 → release readiness
 ```
 
-The long-term goal is for standard deployment to require
-configuration changes rather than customer-specific edits
-to core application logic.
+The long-term goal is for standard deployment to require configuration changes rather than customer-specific edits to core application logic.

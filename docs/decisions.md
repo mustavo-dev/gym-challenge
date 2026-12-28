@@ -2,185 +2,189 @@
 
 This document records important architectural and product decisions for gym-challenge.
 
----
+## 2026-04-09 — Config-first customer model
 
-# 2026-04-09 — Config-first customer model
-
-## Decision
+### Decision
 
 gym-challenge is no longer treated as a one-gym, one-admin build.
 
 Customer-specific identity and environment values must be handled through configuration, not through hardcoded route, service, template, or runtime logic.
 
-## Rationale
+### Rationale
 
 The alpha repair cycle made it clear that retrofitting customer-specific values late creates unnecessary deployment friction and refactor work.
 
 For a reusable client product, values such as challenge name, gym name, admin name, timezone, and secret key must be configurable from the beginning.
 
-## Result
+### Result
 
 Customer-specific values are now expected to come from:
 
-```python
-instance/config.py
+`instance/config.py`
 
 Current config-driven values include:
-CHALLENGE_NAME
-GYM_NAME
-ADMIN_NAME
-GYM_TIMEZONE
-SECRET_KEY
 
-Carry-forward rule
+- `CHALLENGE_NAME`
+- `GYM_NAME`
+- `ADMIN_NAME`
+- `GYM_TIMEZONE`
+- `SECRET_KEY`
+
+### Carry-forward Rule
 
 Future reusable client products should be designed config-first from the beginning.
 
 If a project is likely to be reused across multiple customers, customer-specific values should go into configuration up front rather than being refactored later.
 
-2026-04-09 — Runtime timezone must be configured
-Decision
+## 2026-04-09 — Runtime timezone must be configured
+
+### Decision
 
 Runtime timezone behavior must be configuration-driven and must not be hardcoded to a specific real-world timezone.
 
-Rationale
+### Rationale
 
 Scoring windows, score-day calculation, report elapsed-day cutoffs, and timestamp generation depend on timezone behavior. Hardcoding a timezone makes the product brittle and customer-specific.
 
-Result
+### Result
 
 Runtime code now uses configured timezone access through:
 
-src/ui/config.py
-src/gymchallenge/runtime_config.py
+- `src/ui/config.py`
+- `src/gymchallenge/runtime_config.py`
 
-Default timezone is now UTC, but real customer instances should always set GYM_TIMEZONE explicitly.
+Default timezone is now UTC, but real customer instances should always set `GYM_TIMEZONE` explicitly.
 
-Carry-forward rule
+### Carry-forward Rule
 
 Do not hardcode customer timezones in runtime code for reusable products.
 
-2026-04-09 — Admin identity must be configured
-Decision
+## 2026-04-09 — Admin identity must be configured
+
+### Decision
 
 Persisted admin identity must be configuration-driven and must not be hardcoded to a specific operator name.
 
-Rationale
+### Rationale
 
 Corrections, system events, reports, and admin-facing text should reflect the configured customer/operator identity, not a one-off build assumption.
 
-Result
+### Result
 
 Admin identity is now expected to come from:
 
-ADMIN_NAME
+`ADMIN_NAME`
 
 Flask-context access uses:
 
-src/ui/config.py
+`src/ui/config.py`
 
 Non-Flask runtime access uses:
 
-src/gymchallenge/runtime_config.py
+`src/gymchallenge/runtime_config.py`
 
-Carry-forward rule
+### Carry-forward Rule
 
 Do not hardcode operator/admin identity in reusable products.
 
-2026-04-09 — Import standardization on src package paths
-Decision
+## 2026-04-09 — Import standardization on src package paths
+
+### Decision
 
 The project standard import style is now src... package imports.
 
-Rationale
+### Rationale
 
 Mixed import styles created brittle execution behavior and required special handling in tests and command usage. Standardizing the import model reduces ambiguity and makes runtime behavior more predictable.
 
-Result
+### Result
 
 Project imports were standardized on src... package paths.
 
 CLI usage is now expected to use module form:
 
+```bash
 python3 -m src.main --help
+```
 
-Carry-forward rule
+### Carry-forward Rule
 
 Keep import style consistent across the repo. Avoid mixed package import styles in reusable products.
 
-2026-04-09 — Secret key precedence model
-Decision
+## 2026-04-09 — Secret key precedence model
+
+### Decision
 
 Flask secret key handling uses a clear precedence order:
 
-environment variable
-instance config
-dev fallback
-Rationale
+1. Environment variable
+2. Instance config
+3. Development fallback
+
+### Rationale
 
 Hosted deployment should prefer environment-provided secrets, while local QA and customer-specific local instances still need a practical configuration path.
 
-Result
+### Result
 
-SECRET_KEY now supports:
+`SECRET_KEY` now supports:
 
-environment override for hosted deployment
-instance config for local/client instance setup
-dev fallback for local development only
+- Environment override for hosted deployment
+- Instance config for local/client instance setup
+- Development fallback for local development only
 
-Carry-forward rule
+### Carry-forward Rule
 
 Secrets should not be permanently hardcoded for hosted deployment.
 
-2026-04-09 — Local QA remains the gate before hosted deployment
-Decision
+## 2026-04-09 — Local QA remains the gate before hosted deployment
+
+### Decision
 
 Hosted deployment is not the next step until the repaired config-driven build passes the next 7-day local QA cycle.
 
-Rationale
+### Rationale
 
 The alpha test exposed real failures that were not caught by earlier testing. The repaired build must earn trust under another controlled local QA cycle before being treated as a hosted release candidate.
 
-Result
+### Result
 
 Current release sequence remains:
 
+```text
 local repair and validation
 → docs/configuration alignment
 → next 7-day local QA
 → hosted deployment preparation
 → client release
+```
 
-Carry-forward rule
+### Carry-forward Rule
 
 Do not skip the second full QA cycle after meaningful correctness and runtime-configuration repairs.
 
-2026-12-24 — Administrative correction policy
+## 2026-12-24 — Administrative correction policy
 
-Decision
+### Decision
 
-Administrative corrections are an exceptional, discretionary
-mechanism for resolving legitimate scoring errors.
+Administrative corrections are an exceptional, discretionary mechanism for resolving legitimate scoring errors.
 
-Corrections are not intended to be advertised to participants
-as an alternative to submitting points within the normal
-scoring window.
+Corrections are not intended to be advertised to participants as an alternative to submitting points within the normal scoring window.
 
 Corrections must not be used to award bonus points or extra credit.
 
-Rationale
+### Rationale
 
-Corrections preserve scoring accuracy while maintaining participant
-accountability and an auditable administrative history.
+Corrections preserve scoring accuracy while maintaining participant accountability and an auditable administrative history.
 
 The CLI and Flask UI must enforce the same correction rules.
 
-Result
+### Result
 
 Correction validation and persistence are centralized in:
 
-src/gymchallenge/correction_ops.py
-src/gymchallenge/correction_service.py
+- `src/gymchallenge/correction_ops.py`
+- `src/gymchallenge/correction_service.py`
 
 A correction must:
 
@@ -192,56 +196,39 @@ A correction must:
 - Provide replacement points between -3 and 5, inclusive.
 - Include a nonblank administrative reason.
 
-A participant's current inactive status does not independently
-prevent correction of a historically eligible score day.
+A participant's current inactive status does not independently prevent correction of a historically eligible score day.
 
-Corrections replace the applicable score value without modifying
-the original submission or independently establishing participation.
+Corrections replace the applicable score value without modifying the original submission or independently establishing participation.
 
-Multiple corrections for the same participant, cycle, and score day
-are permitted. Each correction is preserved in the audit history,
-with the latest correction taking precedence.
+Multiple corrections for the same participant, cycle, and score day are permitted. Each correction is preserved in the audit history, with the latest correction taking precedence.
 
-Carry-forward rule
+### Carry-forward Rule
 
-All administrative correction entry points must use shared
-backend validation and persistence.
+All administrative correction entry points must use shared backend validation and persistence.
 
-Bonus points and extra credit must be implemented through a
-separate mechanism before transitioning to hosted deployment.
-
----
+Bonus points and extra credit must be implemented through a separate mechanism before transitioning to hosted deployment.
 
 ## 2026-12-28 — Shared membership lifecycle reconciliation
 
 ### Decision
 
-Automatic membership inactivity and reactivation must be
-processed through a shared backend lifecycle service rather
-than independent UI and CLI implementations.
+Automatic membership inactivity and reactivation must be processed through a shared backend lifecycle service rather than independent UI and CLI implementations.
 
-Membership lifecycle transitions must be reconstructed
-chronologically using valid participation history,
-historical membership eligibility, applicable manual events,
-cycle boundaries, and a deterministic evaluation timestamp.
+Membership lifecycle transitions must be reconstructed chronologically using valid participation history, historical membership eligibility, applicable manual events, cycle boundaries, and a deterministic evaluation timestamp.
 
 ### Rationale
 
-Previous acceptance testing exposed inconsistencies between
-stored membership state, automatic inactivity, submission-based
-reactivation, and leaderboard scoring.
+Previous acceptance testing exposed inconsistencies between stored membership state, automatic inactivity, submission-based reactivation, and leaderboard scoring.
 
-Separate inactivity and reactivation processing paths made
-historical catch-up, repeated transitions, and consistent
-cross-interface behavior difficult to guarantee.
+Separate inactivity and reactivation processing paths made historical catch-up, repeated transitions, and consistent cross-interface behavior difficult to guarantee.
 
 ### Result
 
 Lifecycle responsibilities are centralized in:
 
-- src/gymchallenge/lifecycle_evaluator.py
-- src/gymchallenge/lifecycle_service.py
-- src/gymchallenge/system_event_ops.py
+- `src/gymchallenge/lifecycle_evaluator.py`
+- `src/gymchallenge/lifecycle_service.py`
+- `src/gymchallenge/system_event_ops.py`
 
 The shared lifecycle implementation supports:
 
@@ -255,38 +242,29 @@ The shared lifecycle implementation supports:
 - Administrative membership events with required reasons.
 - Consistent CLI, Flask UI, and leaderboard behavior.
 
-The former separate CLI automatic inactivity and reactivation
-commands have been replaced by:
+The former separate CLI automatic inactivity and reactivation commands have been replaced by:
 
+```bash
 python3 -m src.main system reconcile-lifecycle --cycle-id <id>
+```
 
-### Local execution model
+### Local Execution Model
 
 Local lifecycle processing is access-driven.
 
-Reconciliation occurs through applicable participant UI
-access, successful submissions, administrative membership
-views, report generation, and explicit CLI execution.
+Reconciliation occurs through applicable participant UI access, successful submissions, administrative membership views, report generation, and explicit CLI execution.
 
-The application does not currently run an independent
-background lifecycle scheduler.
+The application does not currently run an independent background lifecycle scheduler.
 
-### Hosted transition
+### Hosted Transition
 
-Independent scheduled lifecycle reconciliation remains
-deferred under HT-001.
+Independent scheduled lifecycle reconciliation remains deferred under HT-001.
 
-The hosted scheduler must reuse shared backend lifecycle
-logic and support timezone-aware execution, daylight saving
-time, downtime recovery, idempotent persistence, concurrency
-safety, and operational execution history.
+The hosted scheduler must reuse shared backend lifecycle logic and support timezone-aware execution, daylight saving time, downtime recovery, idempotent persistence, concurrency safety, and operational execution history.
 
 ### Validation
 
-On 2026-12-28, integrated functional verification passed
-against commit 3a25f32 using an isolated Git worktree,
-controlled evaluation timestamps, real JSON persistence,
-Flask request handling, and CLI command execution.
+On 2026-12-28, integrated functional verification passed against commit 3a25f32 using an isolated Git worktree, controlled evaluation timestamps, real JSON persistence, Flask request handling, and CLI command execution.
 
 All 11 functional checkpoints passed.
 
@@ -301,14 +279,41 @@ The accelerated 14-score-day scenario confirmed:
 - Identical UI and CLI leaderboard results.
 - Expected final score of -18 points.
 
-This accelerated verification does not replace sustained
-real-time acceptance testing.
+This accelerated verification does not replace sustained real-time acceptance testing.
 
-### Carry-forward rule
+### Carry-forward Rule
 
-All lifecycle execution paths must use the shared backend
-implementation.
+All lifecycle execution paths must use the shared backend implementation.
 
-The next local acceptance trial must exercise the lifecycle
-over a full 14-score-day cycle before the repaired application
-is considered ready to progress toward hosted deployment.
+The next local acceptance trial must exercise the lifecycle over a full 14-score-day cycle before the repaired application is considered ready to progress toward hosted deployment.
+
+## 2026-12-28 — Archive-aware scoring and lifecycle processing
+
+### Decision
+
+Participant archival remains independent of cycle membership and membership lifecycle state.
+
+The shared archive timeline reconstructs historical archival periods from existing system events. Submission validation, daily scoring, lifecycle evaluation, and reporting consume this history.
+
+Archival exemptions are determined using the configured gym timezone and the scoring-window closing boundary.
+
+Restoration resets the consecutive missed-day streak without independently reactivating an inactive membership.
+
+### Data Integrity
+
+Current participant archival state must agree with the complete archive and restoration event history.
+
+The application rejects processing for an affected cycle when this relationship is inconsistent.
+
+Archive and restore events are persisted before updating the participant archival flag, preserving the historical event and timestamp if the subsequent participant save fails.
+
+This ordering does not provide an atomic transaction across JSON files. Transactional persistence remains a hosted-transition consideration.
+
+If historical archive and restoration events are both missing, an otherwise consistent present-day flag may not reveal the missing period. The application must not fabricate unavailable historical information.
+
+### Deferred Work
+
+- Administrative archival integrity investigation and recovery interface.
+- Participant deletion.
+- Membership removal and deletion.
+- Manual membership inactivity and reactivation controls in the administrative UI.

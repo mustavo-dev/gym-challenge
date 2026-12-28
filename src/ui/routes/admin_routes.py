@@ -4,6 +4,7 @@ from datetime import date, datetime
 
 from flask import Blueprint, Response, flash, redirect, render_template, request, url_for
 
+from src.gymchallenge.archive_timeline import ArchiveIntegrityError, validate_archive_consistency
 from src.gymchallenge.correction_ops import CorrectionValidationError
 from src.gymchallenge.correction_service import record_correction
 from src.gymchallenge.cycle_ops import build_cycle_id, build_cycle_name, has_cycle_id
@@ -11,7 +12,7 @@ from src.gymchallenge.cycle_timeline import cycle_overlaps_existing, cycle_statu
 from src.gymchallenge.data_paths import data_path
 from src.gymchallenge.id_ops import new_system_event_id
 from src.gymchallenge.lifecycle_service import reconcile_cycle_lifecycle
-from src.gymchallenge.loaders import load_memberships, load_cycles
+from src.gymchallenge.loaders import load_memberships, load_cycles, load_system_events
 from src.gymchallenge.membership_store import find_membership_index
 from src.gymchallenge.models import Cycle
 from src.gymchallenge.participant_ops import generate_participant_id
@@ -52,6 +53,10 @@ admin_bp = Blueprint(
     __name__,
 )
 
+@admin_bp.errorhandler(ArchiveIntegrityError)
+def handle_archive_integrity_error(exc):
+    flash(str(exc), "error")
+    return redirect(url_for("admin.system_page"))
 
 @admin_bp.get("/admin")
 def admin_dashboard():
@@ -449,6 +454,17 @@ def system_page():
 
         participant_rows = load_list(data_path("participants.json"))
 
+        if action in {"archive", "restore"}:
+            system_events = load_system_events(
+                load_list(data_path("system_events.json"))
+            )
+
+            validate_archive_consistency(
+                participant_rows=participant_rows,
+                events=system_events,
+                participant_ids=[participant_id],
+            )
+
         if action == "archive":
             if confirm_archive != "yes":
                 flash("Archive cancelled. Confirmation was not accepted.", "error")
@@ -459,8 +475,6 @@ def system_page():
                 flash("Participant was not found.", "error")
                 return redirect(url_for("admin.system_page"))
 
-            save_list(data_path("participants.json"), participant_rows)
-
             append_row(
                 data_path("system_events.json"),
                 {
@@ -468,10 +482,12 @@ def system_page():
                     "event_type": "participant_archived",
                     "participant_id": participant_id,
                     "reason": "archived via system page",
-                    "created_at": datetime.now().astimezone().isoformat(),
+                    "created_at": datetime.now(get_ui_timezone()).isoformat(),
                     "actor": get_admin_actor_name(),
                 },
             )
+
+            save_list(data_path("participants.json"), participant_rows)
 
             flash("Participant archived successfully.", "success")
             return redirect(url_for("admin.system_page"))
@@ -482,8 +498,6 @@ def system_page():
                 flash("Participant was not found.", "error")
                 return redirect(url_for("admin.system_page"))
 
-            save_list(data_path("participants.json"), participant_rows)
-
             append_row(
                 data_path("system_events.json"),
                 {
@@ -491,10 +505,12 @@ def system_page():
                     "event_type": "participant_restored",
                     "participant_id": participant_id,
                     "reason": "restored via system page",
-                    "created_at": datetime.now().astimezone().isoformat(),
+                    "created_at": datetime.now(get_ui_timezone()).isoformat(),
                     "actor": get_admin_actor_name(),
                 },
             )
+
+            save_list(data_path("participants.json"), participant_rows)
 
             flash("Participant restored successfully.", "success")
             return redirect(url_for("admin.system_page"))

@@ -1,12 +1,14 @@
 """UI regression tests for alpha-discovered failures."""
 
 import unittest
+from tests.helpers import submission_storage_loader
 from types import SimpleNamespace
 from unittest.mock import patch
 from dataclasses import replace
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
+from src.gymchallenge.archive_timeline import ArchiveIntegrityError
 from src.gymchallenge.models import Cycle, Membership, Submission
 from src.gymchallenge.report_service import ReportPeriod, ReportResult
 from src.gymchallenge.scoring_engine import compute_daily_scores
@@ -80,10 +82,10 @@ class UiAlphaRegressionTests(unittest.TestCase):
             return_value=context,
         ), patch(
             "src.gymchallenge.submission_service.data_path",
-            return_value="/tmp/submissions.json",
+            side_effect=lambda filename: f"/tmp/{filename}",
         ), patch(
             "src.gymchallenge.submission_service.load_list",
-            return_value=[],
+            side_effect=submission_storage_loader("p1", "p2", "walker-luke-01"),
         ), patch(
             "src.gymchallenge.submission_service.load_submissions",
             return_value=[],
@@ -165,7 +167,7 @@ class UiAlphaRegressionTests(unittest.TestCase):
             "src.ui.routes.participant_routes._run_auto_inactive_and_reactivate",
         ) as mock_lifecycle, patch(
             "src.gymchallenge.submission_service.load_list",
-            return_value=[],
+            side_effect=submission_storage_loader("p1", "p2", "walker-luke-01"),
         ), freeze_time(
             fake_now,
             "datetime.datetime",
@@ -251,7 +253,7 @@ class UiAlphaRegressionTests(unittest.TestCase):
             "src.ui.routes.participant_routes._run_auto_inactive_and_reactivate",
         ) as mock_lifecycle, patch(
             "src.gymchallenge.submission_service.load_list",
-            return_value=[],
+            side_effect=submission_storage_loader("p1", "p2", "walker-luke-01"),
         ), freeze_time(
             request_now,
             "datetime.datetime",
@@ -339,7 +341,7 @@ class UiAlphaRegressionTests(unittest.TestCase):
             "src.ui.routes.participant_routes._run_auto_inactive_and_reactivate",
         ) as mock_lifecycle, patch(
             "src.gymchallenge.submission_service.load_list",
-            return_value=[],
+            side_effect=submission_storage_loader("p1", "p2", "walker-luke-01"),
         ), freeze_time(
             request_now,
             "datetime.datetime",
@@ -436,7 +438,7 @@ class UiAlphaRegressionTests(unittest.TestCase):
             "src.ui.routes.participant_routes._run_auto_inactive_and_reactivate",
         ) as mock_lifecycle, patch(
             "src.gymchallenge.submission_service.load_list",
-            return_value=[],
+            side_effect=submission_storage_loader("p1", "p2", "walker-luke-01"),
         ), patch(
             "src.gymchallenge.submission_service.load_submissions",
             return_value=[existing_submission],
@@ -968,10 +970,10 @@ class UiAlphaRegressionTests(unittest.TestCase):
             return_value=context,
         ), patch(
             "src.gymchallenge.submission_service.data_path",
-            return_value="/tmp/submissions.json",
+            side_effect=lambda filename: f"/tmp/{filename}",
         ), patch(
             "src.gymchallenge.submission_service.load_list",
-            return_value=[],
+            side_effect=submission_storage_loader("p1", "p2", "walker-luke-01"),
         ), patch(
             "src.gymchallenge.submission_service.load_submissions",
             return_value=[],
@@ -1074,10 +1076,10 @@ class UiAlphaRegressionTests(unittest.TestCase):
             return_value=context,
         ), patch(
             "src.gymchallenge.submission_service.data_path",
-            return_value="/tmp/submissions.json",
+            side_effect=lambda filename: f"/tmp/{filename}",
         ), patch(
             "src.gymchallenge.submission_service.load_list",
-            return_value=[],
+            side_effect=submission_storage_loader("p1", "p2", "walker-luke-01"),
         ), patch(
             "src.gymchallenge.submission_service.load_submissions",
             return_value=[],
@@ -1211,7 +1213,7 @@ class UiAlphaRegressionTests(unittest.TestCase):
             "src.ui.routes.participant_routes._run_auto_inactive_and_reactivate",
         ) as mock_lifecycle, patch(
             "src.gymchallenge.submission_service.load_list",
-            return_value=[],
+            side_effect=submission_storage_loader("p1", "p2", "walker-luke-01"),
         ), patch(
             "src.gymchallenge.submission_service.load_submissions",
             return_value=[],
@@ -1468,6 +1470,82 @@ class UiAlphaRegressionTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         mock_memberships.assert_called_once_with()
+
+    def test_submit_page_handles_archive_integrity_error(self):
+        with patch(
+            "src.ui.routes.participant_routes.get_submit_page_context",
+            return_value={"active_cycle": TEST_CYCLE},
+        ), patch(
+            "src.ui.routes.participant_routes._run_auto_inactive_and_reactivate",
+            side_effect=ArchiveIntegrityError("Archive history mismatch"),
+        ), self.assertLogs(self.app.logger, level="ERROR"):
+            response = self.client.get("/submit")
+
+        self.assertEqual(response.status_code, 503)
+        self.assertIn(
+            "Submissions are temporarily unavailable.",
+            response.get_data(as_text=True),
+        )
+
+    def test_archive_restore_rejects_inconsistent_history(self):
+        stored_data = {
+            "participants.json": [
+                {
+                    "participant_id": "p1",
+                    "archived": False,
+                }
+            ],
+            "system_events.json": [
+                {
+                    "event_id": "archive1",
+                    "participant_id": "p1",
+                    "event_type": "participant_archived",
+                    "created_at": "2026-03-05T13:00:00+01:00",
+                    "reason": "Administrative archive",
+                    "actor": "test-admin",
+                }
+            ],
+        }
+
+        for action in ["archive", "restore"]:
+            with self.subTest(action=action):
+                with patch(
+                    "src.ui.routes.admin_routes.data_path",
+                    side_effect=lambda filename: filename,
+                ), patch(
+                    "src.ui.routes.admin_routes.load_list",
+                    side_effect=lambda path: stored_data[path],
+                ), patch(
+                    "src.ui.routes.admin_routes.save_list",
+                ) as mock_save, patch(
+                    "src.ui.routes.admin_routes.append_row",
+                ) as mock_append:
+                    response = self.client.post(
+                        "/admin/system",
+                        data={
+                            "participant_id": "p1",
+                            "action": action,
+                            "confirm_archive": "yes",
+                        },
+                    )
+
+                self.assertEqual(response.status_code, 302)
+                self.assertTrue(
+                    response.headers["Location"].endswith("/admin/system")
+                )
+
+                mock_save.assert_not_called()
+                mock_append.assert_not_called()
+
+                with self.client.session_transaction() as session:
+                    messages = session.get("_flashes", [])
+
+                    self.assertTrue(
+                        any(
+                            "Archive history mismatch" in message
+                            for category, message in messages
+                        )
+                    )
 
 if __name__ == "__main__":
     unittest.main()

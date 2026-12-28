@@ -1,6 +1,9 @@
 import unittest
+
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
+
+from src.gymchallenge.archive_timeline import build_archive_timeline
 from src.gymchallenge.models import Cycle, Membership, Submission
 from src.gymchallenge.submission_ops import(
     has_duplicate_submission,
@@ -944,3 +947,72 @@ class SubmissionOpsTests(unittest.TestCase):
         )
 
         self.assertEqual(result, [submission_one, submission_two, submission_three])
+
+    def test_filter_valid_submissions_respects_archive_history(self):
+        tz = ZoneInfo("Europe/Berlin")
+
+        cycle = Cycle(
+            cycle_id="c1",
+            name="Test Cycle",
+            start_day=date(2026, 3, 1),
+            end_day=date(2026, 3, 7),
+            created_at=datetime(2026, 3, 1, 19, 0, tzinfo=tz),
+        )
+
+        membership = Membership(
+            cycle_id="c1",
+            participant_id="p1",
+            active_in_cycle=True,
+            joined_at=datetime(2026, 3, 1, 19, 0, tzinfo=tz),
+            left_at=None,
+            inactive_reason=None,
+            inactive_effective_score_day=None,
+        )
+
+        events = [
+            {
+                "participant_id": "p1",
+                "event_type": "participant_archived",
+                "created_at": datetime(2026, 3, 2, 21, 0, tzinfo=tz),
+            },
+            {
+                "participant_id": "p1",
+                "event_type": "participant_restored",
+                "created_at": datetime(2026, 3, 2, 22, 0, tzinfo=tz),
+            },
+        ]
+
+        as_of = datetime(2026, 3, 3, 12, 0, tzinfo=tz)
+
+        timeline = build_archive_timeline(
+            participant_id="p1",
+            events=events,
+            as_of=as_of,
+        )
+
+        submissions = [
+            Submission(
+                submission_id=submission_id,
+                cycle_id="c1",
+                participant_id="p1",
+                submitted_at=timestamp,
+                points=3,
+                source="ui",
+            )
+            for submission_id, timestamp in [
+                ("s1", datetime(2026, 3, 1, 21, 0, tzinfo=tz)),
+                ("s2", datetime(2026, 3, 2, 21, 0, tzinfo=tz)),
+                ("s3", datetime(2026, 3, 2, 22, 0, tzinfo=tz)),
+            ]
+        ]
+
+        result = filter_valid_submissions(
+            submissions=submissions,
+            memberships=[membership],
+            cycle=cycle,
+            as_of=as_of,
+            tz=tz,
+            archive_timelines={"p1": timeline},
+        )
+
+        self.assertEqual(result, [submissions[0], submissions[2]])

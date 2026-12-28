@@ -1,6 +1,7 @@
 """Participant-facing UI routes."""
-from flask import Blueprint, render_template, request, redirect, url_for, flash
+from flask import Blueprint, current_app, render_template, request, redirect, url_for, flash
 
+from src.gymchallenge.archive_timeline import ArchiveIntegrityError
 from src.gymchallenge.lifecycle_service import reconcile_cycle_lifecycle
 from src.ui.config import get_ui_timezone
 from src.ui.services.submit_ui_service import get_submit_page_context
@@ -18,6 +19,22 @@ participant_bp = Blueprint(
     __name__,
 )
 
+@participant_bp.errorhandler(ArchiveIntegrityError)
+def handle_archive_integrity_error(exc):
+    current_app.logger.error("%s", exc)
+
+    return render_template(
+        "participant/submit.html",
+        active_cycle=None,
+        participant_choices=[],
+        submit_enabled=False,
+        submit_message=(
+            "Submissions are temporarily unavailable. "
+            "Please contact an administrator."
+        ),
+        auto_reset_success=False,
+    ), 503
+
 SUBMISSION_ERROR_MESSAGES = {
     "invalid_points": "Daily score must be between -3 and 5.",
     "membership_not_found": "Selected participant is not eligible to submit for the active cycle.",
@@ -26,6 +43,9 @@ SUBMISSION_ERROR_MESSAGES = {
     "cycle_not_found": "No active cycle is currently accepting submissions.",
     "outside_cycle_range": "No active cycle is currently accepting submissions.",
     "duplicate_submission": "A submission for this participant has already been recorded for the current score day.",
+    "participant_not_found": "Selected participant could not be found.",
+    "participant_archived": "Archived participants cannot submit points.",
+    "archived_submission_time": "Participant was archived at the submission timestamp.",
 }
 
 @participant_bp.route("/submit", methods=["GET", "POST"])

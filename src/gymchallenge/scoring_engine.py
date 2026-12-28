@@ -5,6 +5,7 @@ from typing import Dict, List
 from zoneinfo import ZoneInfo
 from dataclasses import dataclass
 
+from .archive_timeline import ArchiveTimeline
 from .models import Submission, Membership, Correction, MembershipEvent
 from .scoring_time import score_day_for_timestamp, last_completed_score_day
 from .cycle_rules import score_day_in_cycle
@@ -33,6 +34,7 @@ def compute_daily_scores(
     missing_points: int,
     corrections: List[Correction] | None = None,
     pending_score_day: date | None = None,
+    archive_timelines: dict[str, ArchiveTimeline] | None = None,
 ) -> Dict[str, Dict[date, DailyScore]]:
     """
     Return:
@@ -46,15 +48,29 @@ def compute_daily_scores(
     # 1) Build list of score days for the cycle
     score_days = _date_range(cycle_start, cycle_end)
 
-    # 2) Initialize result grid: pending score days initialize with zero points
+    # 2) Initialize daily scores with applicable missed-day penalties
+    archive_timelines = archive_timelines or {}
     result: Dict[str, Dict[date, DailyScore]] = {}
+
     for pid in participant_ids:
         result[pid] = {}
+        timeline = archive_timelines.get(pid)
+
         for d in score_days:
-            if d == pending_score_day:
-                result[pid][d] = DailyScore(points=0, participated=False)
+            archive_exempt = (
+                timeline is not None
+                and timeline.is_exempt_on(d, tz)
+            )
+
+            if d == pending_score_day or archive_exempt:
+                points = 0
             else:
-                result[pid][d] = DailyScore(points=missing_points, participated=False)
+                points = missing_points
+
+            result[pid][d] = DailyScore(
+                points=points,
+                participated=False,
+            )
 
     # 3) Overlay valid submissions onto the grid
     # Sort submissions by submitted_at ascending so earliest appear first.

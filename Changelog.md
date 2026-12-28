@@ -1,15 +1,15 @@
 # Changelog
 
-## [1.2.0-dev] - 2026-06-08
+## [1.2.0-dev] — 2026-06-08
 
-Bug: Participants never went inactive during UI operation, even after 4 consecutive missed days. The -3 penalty kept accumulating indefinitely instead of stopping after day 4.
-Root cause: detect_auto_inactive and detect_auto_reactivate only existed as manual CLI commands. The Flask UI never called them.
-Fix: Added _run_auto_inactive_and_reactivate() to src/ui/routes/participant_routes.py, triggered after every successful submission save. Runs the inactive pass first, reloads membership state, then runs the reactivation pass.
-Test fix: Three SimpleNamespace mocks in tests/test_ui_alpha_regressions.py updated to include start_day and end_day.
-Beta data backfill: Ran python3 -m src.main system apply-auto-inactive --cycle-id spring26 --from 2026-04-20 --to 2026-04-26 once to correct P5's stale membership record.
-Result: 95/97 tests passing. 2 pre-existing failures in test_demo_data_generator.py are unrelated and deferred.
+- **Bug:** Participants never went inactive during UI operation, even after 4 consecutive missed days. The -3 penalty kept accumulating indefinitely instead of stopping after day 4.
+- **Root cause:** `detect_auto_inactive` and `detect_auto_reactivate` only existed as manual CLI commands. The Flask UI never called them.
+- **Fix:** Added _run_auto_inactive_and_reactivate() to `src/ui/routes/participant_routes.py`, triggered after every successful submission save. Runs the inactive pass first, reloads membership state, then runs the reactivation pass.
+- **Test fix:** Three SimpleNamespace mocks in `tests/test_ui_alpha_regressions.py` updated to include `start_day` and `end_day`.
+- **Beta data backfill:** Ran `python3 -m src.main system apply-auto-inactive --cycle-id spring26 --from 2026-04-20 --to 2026-04-26` once to correct P5's stale membership record.
+- **Result:** 95/97 tests passing. 2 pre-existing failures in `test_demo_data_generator.py` are unrelated and deferred.
 
-### Acceptance trial outcome — 2026-06-28
+### Acceptance Trial Outcome — 2026-06-28
 
 The seven-day v1.2 acceptance trial validated the repaired inactive/reactivation workflow under sustained use.
 
@@ -24,127 +24,88 @@ Known issues from the trial include:
 
 The v1.2 build remains in development and is not ready for hosted deployment or release. Defects discovered during the acceptance trial remain pending investigation and repair.
 
-### Repair and validation update — 2026-12-24
+### Repair and Validation Update — 2026-12-24
 
-#### Administrative correction repairs
+#### Administrative Correction Repairs
 
-- Centralized administrative correction validation in
-  `correction_ops.py`.
+- Centralized administrative correction validation in `correction_ops.py`.
 - Centralized correction persistence in `correction_service.py`.
-- Updated CLI and Flask administrative correction workflows
-  to use the same validation and persistence service.
-- Restricted corrections to completed score days within
-  the relevant cycle and historical membership eligibility period.
+- Updated CLI and Flask administrative correction workflows to use the same validation and persistence service.
+- Restricted corrections to completed score days within the relevant cycle and historical membership eligibility period.
 - Required a nonblank administrative reason for each correction.
-- Preserved append-only correction history and latest-correction
-  precedence.
-- Extracted shared daily points range validation into
-  `scoring_rules.py` for use by submissions and corrections.
-- Added automated correction validation, persistence,
-  CLI integration, and UI regression coverage.
+- Preserved append-only correction history and latest-correction precedence.
+- Extracted shared daily points range validation into `scoring_rules.py` for use by submissions and corrections.
+- Added automated correction validation, persistence, CLI integration, and UI regression coverage.
 
-#### Maintainability improvements
+#### Maintainability Improvements
 
 - Consolidated administrative route imports at module level.
-- Updated affected test mock targets to reflect the consolidated
-  imports.
+- Updated affected test mock targets to reflect the consolidated imports.
 - Removed an unused import from the CLI entry point.
 
 #### Validation
 
 - 215 of 215 targeted regression tests passed.
-- Local acceptance testing remains required before release
-  or hosted deployment preparation.
+- Local acceptance testing remains required before release or hosted deployment preparation.
 
-### Repair and validation update — 2026-12-28
+### Repair and Validation Update — 2026-12-28
 
-#### Shared membership lifecycle repair
+#### Shared Membership Lifecycle Repair
 
-- Implemented chronological automatic lifecycle transition
-  reconstruction through `lifecycle_evaluator.py`.
-- Added shared lifecycle collection, membership reconciliation,
-  and persistence through `lifecycle_service.py`.
-- Enforced historical membership eligibility and cycle
-  boundaries during lifecycle evaluation.
-- Restricted missed-day inactivity calculations to completed,
-  eligible score days.
-- Supported multiple automatic inactivity and reactivation
-  periods within a single cycle.
+- Implemented chronological automatic lifecycle transition reconstruction through `lifecycle_evaluator.py`.
+- Added shared lifecycle collection, membership reconciliation, and persistence through `lifecycle_service.py`.
+- Enforced historical membership eligibility and cycle boundaries during lifecycle evaluation.
+- Restricted missed-day inactivity calculations to completed, eligible score days.
+- Supported multiple automatic inactivity and reactivation periods within a single cycle.
 - Supported inactivity and reactivation on the same score day.
 - Added idempotent automatic membership event persistence.
 - Added reconciliation of stale derived membership state.
-- Centralized administrative membership event recording with
-  required reasons and configured administrative identity.
+- Centralized administrative membership event recording with required reasons and configured administrative identity.
 
-#### Application integration
+#### Application Integration
 
-- Integrated shared lifecycle reconciliation into participant
-  UI access and successful UI submissions.
-- Integrated lifecycle reconciliation into administrative
-  membership views.
-- Integrated shared lifecycle processing into CLI submissions
-  and administrative membership state changes.
-- Replaced separate CLI automatic inactivity and reactivation
-  commands with `system reconcile-lifecycle`.
-- Integrated shared lifecycle reconstruction into UI and CLI
-  leaderboard reporting.
-- Preserved historical membership events while deriving
-  automatic lifecycle behavior from valid participation
-  history and applicable administrative events.
+- Integrated shared lifecycle reconciliation into participant UI access and successful UI submissions.
+- Integrated lifecycle reconciliation into administrative membership views.
+- Integrated shared lifecycle processing into CLI submissions and administrative membership state changes.
+- Replaced separate CLI automatic inactivity and reactivation commands with `system reconcile-lifecycle`.
+- Integrated shared lifecycle reconstruction into UI and CLI leaderboard reporting.
+- Preserved historical membership events while deriving automatic lifecycle behavior from valid participation history and applicable administrative events.
 
 #### Validation
 
 - Full automated suite: 321 of 323 tests passed.
 - Two outstanding demo data generator errors remain unresolved.
-- Integrated functional verification: 11 of 11 checkpoints
-  passed against commit `3a25f32`.
-- Functional verification used an isolated Git worktree,
-  controlled evaluation timestamps, real JSON persistence,
-  Flask request handling, and CLI command execution.
-- A simulated 14-score-day cycle produced two inactivity
-  transitions, two reactivation transitions, and three
-  valid submissions.
-- UI and CLI leaderboard results matched the expected
-  final score of -18 points.
+- Integrated functional verification: 11 of 11 checkpoints passed against commit `3a25f32`.
+- Functional verification used an isolated Git worktree, controlled evaluation timestamps, real JSON persistence, Flask request handling, and CLI command execution.
+- A simulated 14-score-day cycle produced two inactivity transitions, two reactivation transitions, and three valid submissions.
+- UI and CLI leaderboard results matched the expected final score of -18 points.
 - Repeated reconciliation did not duplicate automatic events.
-- Closed-cycle reconciliation generated no additional
-  lifecycle transitions.
+- Closed-cycle reconciliation generated no additional lifecycle transitions.
 
 #### Documentation
 
-- Updated requirements, data model, CLI specification,
-  architectural decisions, architecture diagrams, UI runbook,
-  configuration guidance, and release direction.
+- Updated requirements, data model, CLI specification, architectural decisions, architecture diagrams, UI runbook, configuration guidance, and release direction.
 - Documented access-driven local lifecycle execution.
-- Retained independent scheduled lifecycle execution as
-  hosted-transition work under HT-001.
+- Retained independent scheduled lifecycle execution as hosted-transition work under HT-001.
 
-#### Release status
+#### Release Status
 
-Shared lifecycle repair implementation and accelerated
-functional verification are complete.
+Shared lifecycle repair implementation and accelerated functional verification are complete.
 
-Remaining local defects, outstanding test errors, and the
-next 14-score-day real-time acceptance trial must be
-addressed before release progression.
+Remaining local defects, outstanding test errors, and the next 14-score-day real-time acceptance trial must be addressed before release progression.
 
 The application remains at version 1.2.0-dev.
 
-#### Redundant state-model cleanup — Repair 02A
+#### Redundant State-model Cleanup — Repair 02A
 
 - Removed obsolete participant-level active state.
 - Removed obsolete persisted cycle-level active state.
 - Retained archive state for global participant visibility.
-- Retained derived cycle status as the authoritative
-  cycle-state representation.
-- Retained membership-level active_in_cycle for lifecycle
-  participation state.
-- Removed the unused has_active_cycle function and its
-  obsolete unit test.
-- Removed misleading global activity status from the
-  administrative participant page.
-- Preserved compatibility with existing JSON records
-  containing legacy active fields.
+- Retained derived cycle status as the authoritative cycle-state representation.
+- Retained membership-level `active_in_cycle` for lifecycle participation state.
+- Removed the unused `has_active_cycle` function and its obsolete unit test.
+- Removed misleading global activity status from the administrative participant page.
+- Preserved compatibility with existing JSON records containing legacy active fields.
 
 Validation:
 
@@ -153,19 +114,51 @@ Validation:
 - The two existing demo data generator errors remain.
 - No new regression failures were introduced.
 
-## [1.1.0-dev] - 2026-04-09
+#### Archive and Restoration Lifecycle Correctness — Repair 02B
+
+Implementation:
+
+- Added chronological archive and restoration timeline reconstruction.
+- Enforced archive-aware submission validation across CLI and UI.
+- Preserved valid historical submissions and prevented invalid archival submissions from blocking legitimate submissions.
+- Exempted applicable archived score days from missed-day penalties and lifecycle streak progression.
+- Reset consecutive missed-day streaks upon restoration without independently reactivating inactive memberships.
+- Integrated archival history into shared lifecycle reconciliation and leaderboard reporting.
+- Added archival state consistency validation and controlled UI error handling.
+- Preserved historical archive and restoration events before updating participant visibility flags.
+
+Validation:
+
+- Targeted automated regression tests: 119/119 passed.
+- Full regression suite: 347/349 passed, with two previously known demo-data generator errors and no newly introduced failures.
+- Isolated accelerated 14-score-day functional verification: 19/19 checks passed.
+- Expected and actual final leaderboard score: -12.
+- Persisted archive and restoration events: 4.
+- Persisted automatic inactivity events: 1.
+- Persisted automatic reactivation events: 1.
+- Valid submissions: 3.
+- CLI and UI leaderboard CSV outputs matched.
+- Integrity errors preserved all existing stored records.
+- Repeated closed-cycle reconciliation remained idempotent.
+
+Implementation and accelerated functional verification are complete. Final acceptance remains subject to successful completion of the remaining repairs and the next sustained acceptance trial.
+
+## [1.1.0-dev] — 2026-04-09
 
 ### Status
+
 Post-alpha repair and stabilization build preparing for the next 7-day local QA cycle.
 
-### Included work
+### Included Work
 
-#### Alpha repair coverage
+#### Alpha Repair Coverage
+
 - Added live UI regression coverage for alpha-discovered failures
 - Added UI/config/runtime helper test coverage
 - Expanded service-level validation for submissions/admin visibility behavior
 
-#### Correctness repairs
+#### Correctness Repairs
+
 - Reject invalid-window submissions before write
 - Reject corrections for non-members of the relevant cycle
 - Filter correction participant choices by score day / relevant cycle
@@ -176,14 +169,16 @@ Post-alpha repair and stabilization build preparing for the next 7-day local QA 
 - Repair same-day inactive/reactivate ordering behavior
 - Restore correct leaderboard reactivation scoring behavior
 
-#### Admin visibility and auditability
+#### Admin Visibility and Auditability
+
 - Expose score day in admin submissions service
 - Show score day on admin submissions page
 - Improve submission timestamp sorting support
 - Show recorded submit timestamp after successful participant submission
 - Add corrections page score-day filter flow
 
-#### Configuration and production-readiness groundwork
+#### Configuration and Production-readiness Groundwork
+
 - Add config-driven challenge name support
 - Add config-driven gym name support
 - Add config-driven admin name support
@@ -195,19 +190,20 @@ Post-alpha repair and stabilization build preparing for the next 7-day local QA 
 - Standardize imports on `src...` package paths
 - Add environment-over-instance precedence for `SECRET_KEY`
 
-#### Current release direction
+#### Current Release Direction
+
 - Continue local validation first
 - Complete documentation/configuration alignment
 - Run next 7-day local QA cycle
 - Prepare hosted deployment only after QA passes
 
----
-
-## [1.0.0] - Alpha baseline
+## [1.0.0] — Alpha baseline
 
 ### Status
+
 Initial CLI + local Flask UI build used for the first full alpha / acceptance trial.
 
 ### Notes
+
 - Preserved as the pre-repair baseline
 - Multiple issues were discovered during alpha and are being addressed in v1.1

@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from .archive_timeline import build_archive_timelines
 from .models import Cycle, MembershipEvent
 from .cycle_timeline import cycle_status
 from .display_names import build_display_name_map
@@ -26,6 +27,7 @@ from .loaders import(
     load_memberships,
     load_membership_events,
     load_submissions,
+    load_system_events,
     load_corrections,
 )
 
@@ -97,6 +99,7 @@ def build_cycle_report(
         as_of: datetime,
         tz: ZoneInfo,
         include_inactive: bool = False,
+        system_events: list[dict] | None = None,
 ) -> ReportResult:
     cycle = next(
         (c for c in cycles if c.cycle_id == cycle_id),
@@ -139,12 +142,19 @@ def build_cycle_report(
         for m in cycle_memberships
     })
 
+    archive_timelines = build_archive_timelines(
+        participant_ids=participant_ids,
+        events=system_events or [],
+        as_of=as_of,
+    )
+
     valid_submissions = filter_valid_submissions(
         submissions=submissions,
         memberships=cycle_memberships,
         cycle=cycle,
         as_of=as_of,
         tz=tz,
+        archive_timelines=archive_timelines,
     )
 
     pending_score_day = (
@@ -162,6 +172,7 @@ def build_cycle_report(
         missing_points=-3,
         corrections=cycle_corrections,
         pending_score_day=pending_score_day,
+        archive_timelines=archive_timelines,
     )
 
     lifecycle_transitions = collect_lifecycle_transitions(
@@ -171,6 +182,7 @@ def build_cycle_report(
         events=cycle_membership_events,
         as_of=as_of,
         tz=tz,
+        archive_timelines=archive_timelines,
     )
 
     reconciled_memberships = [
@@ -253,6 +265,7 @@ def generate_cycle_report(
     submissions = load_submissions(load_list(data_path("submissions.json")))
     corrections = load_corrections(load_list(data_path("corrections.json")))
     participant_rows = load_list(data_path("participants.json"))
+    system_events = load_system_events(load_list(data_path("system_events.json")))
 
     return build_cycle_report(
         cycle_id=cycle_id,
@@ -265,6 +278,7 @@ def generate_cycle_report(
         as_of=as_of,
         tz=tz,
         include_inactive=include_inactive,
+        system_events=system_events,
     )
 
 def render_report_csv(report: ReportResult) -> str:

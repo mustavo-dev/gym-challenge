@@ -1,7 +1,6 @@
 # Gym Challenge — System Architecture (Overview)
 
-This document describes the high-level architecture of
-the gym-challenge application.
+This document describes the high-level architecture of the gym-challenge application.
 
 ## Summary
 
@@ -13,11 +12,9 @@ The application is organized into five logical layers:
 4. Storage layer.
 5. Persistent data layer.
 
-Both the CLI and Flask UI use shared backend services and
-domain rules.
+Both the CLI and Flask UI use shared backend services and domain rules.
 
-Business logic must not be independently implemented
-within individual application interfaces.
+Business logic must not be independently implemented within individual application interfaces.
 
 ## Architecture
 
@@ -70,8 +67,7 @@ within individual application interfaces.
 
 ## Configuration
 
-Customer identity, administrative identity, and runtime
-timezone behavior are configuration-driven.
+Customer identity, administrative identity, and runtime timezone behavior are configuration-driven.
 
 The primary customer-specific configuration source is:
 
@@ -81,23 +77,16 @@ Configuration remains separate from challenge runtime data.
 
 ## Membership Lifecycle
 
-The shared lifecycle implementation reconstructs automatic
-inactivity and reactivation chronologically using valid
-participation history, membership eligibility, cycle
-boundaries, administrative events, and evaluation time.
+The shared lifecycle implementation reconstructs automatic inactivity and reactivation chronologically using valid participation history, membership eligibility, cycle boundaries, administrative events, and evaluation time.
 
 Both application interfaces use the same lifecycle service.
 
-Repeated reconciliation does not create duplicate automatic
-membership events.
+Repeated reconciliation does not create duplicate automatic membership events.
 
 ## Local Execution
 
-The current implementation uses local JSON persistence
-and access-driven lifecycle reconciliation.
+The current implementation uses local JSON persistence and access-driven lifecycle reconciliation.
 
-Independent scheduled reconciliation and database-backed
-persistence remain part of the future hosted transition.
+Independent scheduled reconciliation and database-backed persistence remain part of the future hosted transition.
 
-The local implementation must pass acceptance testing
-before hosted deployment preparation proceeds.
+The local implementation must pass acceptance testing before hosted deployment preparation proceeds.

@@ -2,56 +2,47 @@
 
 This document describes the internal structure of the project for developers.
 
-
 ## Architectural Principles
 
 The project follows a layered structure.
 
-**Interface Layer**
+### Interface Layer
 
-Handles CLI command parsing, Flask request handling,
-user interaction, and presentation of results.
+Handles CLI command parsing, Flask request handling, user interaction, and presentation of results.
 
-**Application Service Layer**
+### Application Service Layer
 
-Coordinates domain validation and persistence for application
-operations shared by the CLI and Flask UI.
+Coordinates domain validation and persistence for application operations shared by the CLI and Flask UI.
 
-Shared services prevent runtime entry points from independently
-implementing business rules or record persistence.
+Shared services prevent runtime entry points from independently implementing business rules or record persistence.
 
-**Domain Logic Layer**
+### Domain Logic Layer
 
 Contains all business rules:
 
-- scoring
-- participation rules
-- cycle logic
-- membership timelines
-- automation rules
+- Scoring
+- Participation rules
+- Cycle logic
+- Membership timelines
+- Automation rules
 
-**Storage Layer**
+### Storage Layer
 
 Handles reading and writing JSON data.
 
-**Data Layer**
+### Data Layer
 
 Local JSON files provide persistence.
 
 ## UI Integration Rule
 
-CLI and UI entry points must delegate authoritative business
-validation to the domain logic layer.
+CLI and UI entry points must delegate authoritative business validation to the domain logic layer.
 
-Where a shared application service exists, both entry points
-must use that service to coordinate validation and persistence.
+Where a shared application service exists, both entry points must use that service to coordinate validation and persistence.
 
-Entry points remain responsible for parsing user input, obtaining
-runtime configuration, loading required context, and presenting
-results or validation errors.
+Entry points remain responsible for parsing user input, obtaining runtime configuration, loading required context, and presenting results or validation errors.
 
-Business rules must not be independently duplicated across
-CLI and UI entry points.
+Business rules must not be independently duplicated across CLI and UI entry points.
 
 ## Application Architecture
 
@@ -104,18 +95,13 @@ CLI and UI entry points.
           exports/*.csv
 ```
 
-Application services coordinate domain evaluation and storage
-operations. Domain evaluation remains independent of the
-interface initiating the operation.
+Application services coordinate domain evaluation and storage operations. Domain evaluation remains independent of the interface initiating the operation.
 
-The diagram represents the primary shared application
-workflows rather than every individual module dependency.
+The diagram represents the primary shared application workflows rather than every individual module dependency.
 
 ## Shared Submission and Correction Services
 
-The submission and administrative correction workflows use shared
-application services to ensure consistent behavior across the CLI
-and Flask UI.
+The submission and administrative correction workflows use shared application services to ensure consistent behavior across the CLI and Flask UI.
 
 ```text
 CLI / Flask UI
@@ -139,27 +125,23 @@ JSON Runtime Data
 ### Submission Workflow
 
 - `submission_ops.py` provides submission validation.
-- `submission_service.py` coordinates submission validation
-  and persistence.
+- `submission_service.py` coordinates submission validation and persistence.
 - `record_submission()` is the shared submission entry point.
 
 ### Administrative Correction Workflow
 
 - `correction_ops.py` provides administrative correction validation.
-- `correction_service.py` coordinates correction validation
-  and persistence.
+- `correction_service.py` coordinates correction validation and persistence.
 - `record_correction()` is the shared correction entry point.
 - `CorrectionValidationError` provides structured validation errors.
 
-Correction validation occurs before correction storage access,
-ID generation, or record persistence.
+Correction validation occurs before correction storage access, ID generation, or record persistence.
 
 ### Shared Scoring Rules
 
 `scoring_rules.py` contains reusable scoring validation rules.
 
-`daily_points_in_range()` enforces the inclusive daily points
-range of -3 through 5 for both submissions and corrections.
+`daily_points_in_range()` enforces the inclusive daily points range of -3 through 5 for both submissions and corrections.
 
 ## Shared Lifecycle Service
 
@@ -167,17 +149,14 @@ Membership lifecycle processing is centralized in:
 
 `src/gymchallenge/lifecycle_service.py`
 
-The shared service coordinates chronological transition
-evaluation, membership state reconciliation, and idempotent
-event persistence.
+The shared service coordinates chronological transition evaluation, membership state reconciliation, and idempotent event persistence.
 
 ### Lifecycle Evaluation
 
 `lifecycle_evaluator.py`
 
 - Reconstructs automatic lifecycle transitions chronologically.
-- Evaluates valid participation and consecutive completed
-  missed score days.
+- Evaluates valid participation and consecutive completed missed score days.
 - Applies historical membership eligibility boundaries.
 - Incorporates applicable administrative membership events.
 - Restricts automatic transitions to the eligible cycle period.
@@ -219,25 +198,20 @@ event persistence.
 
 ### Lifecycle Persistence
 
-`system_event_ops.py` provides idempotent automatic
-membership event persistence through:
+`system_event_ops.py` provides idempotent automatic membership event persistence through:
 
 `append_missing_lifecycle_events()`
 
 Automatic event uniqueness is determined by:
 
-- cycle_id
-- participant_id
-- event_type
-- effective_score_day
+- `cycle_id`
+- `participant_id`
+- `event_type`
+- `effective_score_day`
 
-Existing events are preserved. Repeated reconciliation
-does not generate duplicate automatic events.
+Existing events are preserved. Repeated reconciliation does not generate duplicate automatic events.
 
-Event persistence and membership-row persistence remain
-separate JSON storage operations. Transactional consistency
-and concurrent writes require additional consideration
-during the hosted transition.
+Event persistence and membership-row persistence remain separate JSON storage operations. Transactional consistency and concurrent writes require additional consideration during the hosted transition.
 
 ### Lifecycle Integration Points
 
@@ -258,40 +232,28 @@ python3 -m src.main system reconcile-lifecycle \
     --cycle-id spring26
 ```
 
-Separate automatic inactivity and automatic reactivation
-CLI commands have been retired.
+Separate automatic inactivity and automatic reactivation CLI commands have been retired.
 
 ### Reporting Integration
 
 `report_service.py` coordinates leaderboard reporting.
 
-Report generation reconciles the selected cycle before
-loading the updated runtime data.
+Report generation reconciles the selected cycle before loading the updated runtime data.
 
-Report construction uses reconstructed automatic lifecycle
-transitions and applicable administrative events to establish
-membership state and historical scoring eligibility.
+Report construction uses reconstructed automatic lifecycle transitions and applicable administrative events to establish membership state and historical scoring eligibility.
 
-Previously persisted automatic events remain available for
-auditability without being treated as unquestionable
-scoring authority.
+Previously persisted automatic events remain available for auditability without being treated as unquestionable scoring authority.
 
 ### Local and Hosted Lifecycle Execution
 
-The current local implementation performs lifecycle
-reconciliation on access and through explicit operations.
+The current local implementation performs lifecycle reconciliation on access and through explicit operations.
 
-A continuously running background scheduler is not part
-of the current local implementation.
+A continuously running background scheduler is not part of the current local implementation.
 
-Independent scheduled execution, downtime recovery,
-concurrent operation safety, and scheduler execution history
-remain hosted-transition requirements under HT-001.
+Independent scheduled execution, downtime recovery, concurrent operation safety, and scheduler execution history remain hosted-transition requirements under HT-001.
 
 ### Import and Testing Conventions
 
-Imports should normally be declared at module level unless a
-specific dependency or runtime requirement justifies a local import.
+Imports should normally be declared at module level unless a specific dependency or runtime requirement justifies a local import.
 
-Unit tests must patch dependencies where they are looked up by
-the code under test.
+Unit tests must patch dependencies where they are looked up by the code under test.

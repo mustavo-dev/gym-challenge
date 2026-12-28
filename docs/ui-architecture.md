@@ -2,15 +2,13 @@
 
 This document describes the architecture used by the Flask UI layer.
 
-The UI is designed to stay thin while the backend logic remains authoritative.
-Customer-specific identity and runtime environment values are now handled through configuration rather than hardcoded route or template values.
+The UI is designed to stay thin while the backend logic remains authoritative. Customer-specific identity and runtime environment values are now handled through configuration rather than hardcoded route or template values.
 
----
-
-# Architecture Overview
+## Architecture Overview
 
 The UI follows a layered design:
 
+```text
 Flask Route
 ↓
 UI Service / Config Helper
@@ -20,122 +18,120 @@ Shared Backend Application Services
 Domain Logic / Storage Operations
 ↓
 JSON Runtime Data
+```
 
 Example request path:
 
+```text
 GET /admin/submissions
 ↓
-`admin_routes.py`
+admin_routes.py
 ↓
-`submission_ui_service.py`
+submission_ui_service.py
 ↓
 backend loaders / display shaping
 ↓
 template rendering
+```
 
 Example runtime-config path:
 
+```text
 POST /submit
 ↓
-`participant_routes.py`
+participant_routes.py
 ↓
-`src/ui/config.py` (`get_ui_timezone`)
+src/ui/config.py (get_ui_timezone)
 ↓
 Shared submission validation and persistence
-(`submission_service.py`)
+(submission_service.py)
 ↓
 Shared lifecycle reconciliation
-(`lifecycle_service.py`)
+(lifecycle_service.py)
 ↓
 Redirect / submission feedback
+```
 
----
+## Design Principles
 
-# Design Principles
-
-## 1. Backend Logic Remains Authoritative
+### 1. Backend Logic Remains Authoritative
 
 The backend/domain layer defines the real rules for:
 
-- cycle rules
+- Cycle rules
 - score-day logic
-- scoring rules
-- membership status
-- correction behavior
-- leaderboard behavior
+- Scoring rules
+- Membership status
+- Correction behavior
+- Leaderboard behavior
 - auto-inactive / reactivation behavior
 
 The UI must not invent alternate business rules.
 
----
-
-## 2. Routes Stay Thin
+### 2. Routes Stay Thin
 
 Routes should coordinate request handling and page rendering, not own large amounts of business logic.
 
 Routes are responsible for:
 
-- accepting request input
-- validating required request fields
-- delegating to UI services and backend helpers
-- coordinating redirects / flashes / template rendering
+- Accepting request input
+- Validating required request fields
+- Delegating to UI services and backend helpers
+- Coordinating redirects / flashes / template rendering
 
 Routes should not hardcode customer identity or environment-specific assumptions.
 
----
-
-## 3. UI Services Shape Display Data
+### 3. UI Services Shape Display Data
 
 UI services are responsible for:
 
-- resolving display names
-- formatting timestamps
-- preparing rows for templates
-- filtering and sorting list views
-- exposing auditability fields needed by admin pages
+- Resolving display names
+- Formatting timestamps
+- Preparing rows for templates
+- Filtering and sorting list views
+- Exposing auditability fields needed by admin pages
 
 Examples:
+
 - `src/ui/services/submission_ui_service.py`
 - `src/ui/services/membership_ui_service.py`
 - `src/ui/services/cycle_ui_service.py`
 - `src/ui/services/history_ui_service.py`
 
----
-
-## 4. UI Config Helpers Supply Flask-Context Runtime Values
+### 4. UI Config Helpers Supply Flask-Context Runtime Values
 
 The UI layer now includes:
 
-src/ui/config.py
+`src/ui/config.py`
 
 This is used for Flask-context configuration access such as:
 
-configured gym timezone
-configured admin actor name
+- Configured gym timezone
+- Configured admin actor name
 
 Examples:
 
-get_ui_timezone()
-get_admin_actor_name()
+- `get_ui_timezone()`
+- `get_admin_actor_name()`
 
 These helpers are used in Flask routes/services where current app config is available.
 
-## 5. Non-Flask Runtime Config Uses Shared Runtime Helpers
+### 5. Non-Flask Runtime Config Uses Shared Runtime Helpers
 
 Non-Flask code now includes:
 
-src/gymchallenge/runtime_config.py
+`src/gymchallenge/runtime_config.py`
 
 This supports runtime configuration access outside Flask app context, including:
 
-configured runtime timezone
-configured admin name
+- Configured runtime timezone
+- Configured admin name
 
 Examples:
 
-CLI runtime
-demo data generation
-future non-Flask operational tooling
+- CLI runtime
+- Demo data generation
+- Future non-Flask operational tooling
 
 ## Customer-Specific Configuration Rule
 
@@ -143,59 +139,60 @@ Customer-specific values must come from configuration, not from hardcoded route/
 
 Current customer-configurable values include:
 
-CHALLENGE_NAME
-GYM_NAME
-ADMIN_NAME
-GYM_TIMEZONE
-SECRET_KEY
+- `CHALLENGE_NAME`
+- `GYM_NAME`
+- `ADMIN_NAME`
+- `GYM_TIMEZONE`
+- `SECRET_KEY`
 
 The standard source is:
 
-instance/config.py
+`instance/config.py`
 
-For hosted deployment, environment override is preferred where appropriate, especially for SECRET_KEY.
+For hosted deployment, environment override is preferred where appropriate, especially for `SECRET_KEY`.
 
 ## Current UI Routes
-Admin routes
-/admin
-/admin/participants
-/admin/memberships
-/admin/submissions
-/admin/corrections
-/admin/cycles
-/admin/reports
-/admin/system
-/admin/history
-Participant routes
-/submit
+
+### Admin Routes
+
+- `/admin`
+- `/admin/participants`
+- `/admin/memberships`
+- `/admin/submissions`
+- `/admin/corrections`
+- `/admin/cycles`
+- `/admin/reports`
+- `/admin/system`
+- `/admin/history`
+
+### Participant Routes
+
+- `/submit`
 
 ## Current Repaired Behavior Highlights
+
 The post-alpha repair cycle introduced important UI/runtime changes:
 
-invalid submission-window protection in the submit route
-administrative corrections restricted to completed score days
-within cycle and historical membership eligibility boundaries
-corrections page score-day filtering flow
-shared CLI and UI correction validation and persistence
-administrative correction validation errors displayed through
-Flask flash messages
-append-only administrative correction history
-archived participants excluded from normal leaderboard export paths
-active-cycle leaderboard reporting includes completed days
-and valid current score-day participation without premature
-missed-day penalties
-submit success feedback includes recorded timestamp
-admin submissions now expose score day and better timestamp sorting
-runtime timezone behavior is configured, not hardcoded
-admin/runtime actor identity is now config-driven
-shared UI and CLI submission validation and persistence
-automatic lifecycle reconciliation during participant access
-multiple inactivity and reactivation periods within a cycle
-chronological lifecycle catch-up after periods without access
-idempotent automatic membership event persistence
-reconciled membership state before administrative display
-reconstructed lifecycle history in leaderboard computation
-historical membership eligibility enforced during submissions
+- Invalid submission-window protection in the submit route
+- Administrative corrections restricted to completed score days within cycle and historical membership eligibility boundaries
+- Corrections page score-day filtering flow
+- Shared CLI and UI correction validation and persistence
+- Administrative correction validation errors displayed through Flask flash messages
+- append-only administrative correction history
+- Archived participants excluded from normal leaderboard export paths
+- active-cycle leaderboard reporting includes completed days and valid current score-day participation without premature missed-day penalties
+- Submit success feedback includes recorded timestamp
+- Admin submissions now expose score day and better timestamp sorting
+- Runtime timezone behavior is configured, not hardcoded
+- admin/runtime actor identity is now config-driven
+- Shared UI and CLI submission validation and persistence
+- Automatic lifecycle reconciliation during participant access
+- Multiple inactivity and reactivation periods within a cycle
+- Chronological lifecycle catch-up after periods without access
+- Idempotent automatic membership event persistence
+- Reconciled membership state before administrative display
+- Reconstructed lifecycle history in leaderboard computation
+- Historical membership eligibility enforced during submissions
 
 ## Membership Lifecycle Integration
 
@@ -203,39 +200,29 @@ The Flask UI delegates lifecycle processing to:
 
 `src/gymchallenge/lifecycle_service.py`
 
-Routes do not independently implement automatic inactivity
-detection or automatic reactivation rules.
+Routes do not independently implement automatic inactivity detection or automatic reactivation rules.
 
 ### Participant Submission Page
 
 `/submit`
 
-Access during an active cycle triggers lifecycle
-reconciliation.
+Access during an active cycle triggers lifecycle reconciliation.
 
-Successful submissions also trigger reconciliation so that
-eligible inactive members can be automatically reactivated.
+Successful submissions also trigger reconciliation so that eligible inactive members can be automatically reactivated.
 
-Temporarily inactive members remain eligible for submission
-when their underlying membership and submission timing
-permit participation.
+Temporarily inactive members remain eligible for submission when their underlying membership and submission timing permit participation.
 
-Participants who have departed a cycle are excluded from
-submission choices after their departure timestamp.
+Participants who have departed a cycle are excluded from submission choices after their departure timestamp.
 
-Archived participants are excluded from normal submission
-choices.
+Archived participants are excluded from normal submission choices.
 
 ### Administrative Membership Page
 
 `/admin/memberships`
 
-Started cycles are reconciled before membership status
-is loaded for display.
+Started cycles are reconciled before membership status is loaded for display.
 
-This includes active and closed cycles, allowing historical
-catch-up without generating transitions outside eligible
-cycle boundaries.
+This includes active and closed cycles, allowing historical catch-up without generating transitions outside eligible cycle boundaries.
 
 Planned cycles are excluded from lifecycle processing.
 
@@ -243,66 +230,64 @@ Planned cycles are excluded from lifecycle processing.
 
 `/admin/reports`
 
-The route delegates report generation to the shared
-backend report service.
+The route delegates report generation to the shared backend report service.
 
-The selected cycle is reconciled before leaderboard
-generation.
+The selected cycle is reconciled before leaderboard generation.
 
-UI and CLI reports use identical backend scoring and
-membership lifecycle rules.
+UI and CLI reports use identical backend scoring and membership lifecycle rules.
 
 ### Deferred Administrative UI Capabilities
 
-The backend and CLI support administrative inactivity
-and reactivation events with required reasons.
+The backend and CLI support administrative inactivity and reactivation events with required reasons.
 
-Equivalent administrative membership-state controls
-are deferred UI work.
+Equivalent administrative membership-state controls are deferred UI work.
 
-Historical membership event visibility within the admin
-history page remains deferred.
+Historical membership event visibility within the admin history page remains deferred.
 
 ### Execution Boundary
 
-Current UI-triggered reconciliation is part of the local
-runtime execution model.
+Current UI-triggered reconciliation is part of the local runtime execution model.
 
-Independent scheduled lifecycle processing will be addressed
-during the hosted transition under HT-001.
+Independent scheduled lifecycle processing will be addressed during the hosted transition under HT-001.
 
 ## Storage Model
+
 The current build still uses local JSON runtime storage.
 
 Examples include:
-participants.json
-memberships.json
-membership_events.json
-submissions.json
-corrections.json
-cycles.json
-system_events.json
+
+- `participants.json`
+- `memberships.json`
+- `membership_events.json`
+- `submissions.json`
+- `corrections.json`
+- `cycles.json`
+- `system_events.json`
 
 This remains a local-runtime data model for current QA and repair validation.
 
 ## Future Hosting Direction
+
 The current architecture is still compatible with a future migration path such as:
 
+```text
 Flask UI
 ↓
 API / service layer
 ↓
 database-backed persistence
+```
 
 The current build remains focused on local repair and validation. Hosted deployment is deferred until the defects discovered during the v1.2 acceptance trial are repaired and the system passes another successful validation cycle.
 
 ## Guardrails Going Forward
 
 For future changes:
-do not hardcode customer identity in route/template logic
-do not hardcode runtime timezone assumptions
-prefer config-first design for reusable client products
-keep routes thin
-keep display shaping in services
-keep core rules in backend/domain logic
-add regression tests for live request paths when UI behavior is repaired
+
+- Do not hardcode customer identity in route/template logic
+- Do not hardcode runtime timezone assumptions
+- Prefer config-first design for reusable client products
+- Keep routes thin
+- Keep display shaping in services
+- Keep core rules in backend/domain logic
+- Add regression tests for live request paths when UI behavior is repaired

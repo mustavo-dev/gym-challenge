@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from datetime import date, time, timedelta
 
+from .archive_timeline import ArchiveTimeline
 from .models import MembershipEvent
 from .scoring_time import(
     first_eligible_score_day,
@@ -22,6 +23,7 @@ def evaluate_lifecycle(
     as_of,
     tz,
     events: list[MembershipEvent] | None = None,
+    archive_timeline: ArchiveTimeline | None = None,
 ):
     """
     Reconstruct automatic lifecycle transitions for a cycle membership.
@@ -50,6 +52,12 @@ def evaluate_lifecycle(
 
     active = True
     missed_streak = 0
+
+    restoration_days = (
+        archive_timeline.restoration_score_days(tz)
+        if archive_timeline is not None
+        else set()
+    )
 
     manual_events = []
 
@@ -113,6 +121,8 @@ def evaluate_lifecycle(
 
             missed_streak = 0
             event_idx += 1
+        if d in restoration_days:
+            missed_streak = 0
         day_score = per_day.get(d)
 
         if day_score is not None and day_score.participated:
@@ -128,7 +138,14 @@ def evaluate_lifecycle(
 
             missed_streak = 0
 
-        elif active and d <= evaluation_end:
+        elif (
+            active
+            and d <= evaluation_end
+            and (
+                archive_timeline is None
+                or not archive_timeline.is_exempt_on(d, tz)
+            )
+        ):
             missed_streak += 1
             if missed_streak >= 4:
                 effective_day = d + timedelta(days=1)

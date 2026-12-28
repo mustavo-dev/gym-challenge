@@ -1,4 +1,5 @@
 import unittest
+from tests.helpers import submission_storage_loader
 
 from argparse import Namespace
 from datetime import date, datetime
@@ -52,7 +53,7 @@ class CliSubmissionTests(unittest.TestCase):
             return_value=[],
         ), patch(
             "src.gymchallenge.submission_service.load_list",
-            return_value=[],
+            side_effect=submission_storage_loader("p1"),
         ), patch(
             "src.main.load_memberships",
             return_value=[membership_departed,]
@@ -88,7 +89,7 @@ class CliSubmissionTests(unittest.TestCase):
             return_value=[],
         ), patch(
             "src.gymchallenge.submission_service.load_list",
-            return_value=[],
+            side_effect=submission_storage_loader("p1"),
         ), patch(
             "src.main.load_memberships",
             return_value=[membership_other_cycle,]
@@ -124,7 +125,7 @@ class CliSubmissionTests(unittest.TestCase):
             return_value=[],
         ), patch(
             "src.gymchallenge.submission_service.load_list",
-            return_value=[],
+            side_effect=submission_storage_loader("p1"),
         ), patch(
             "src.main.load_memberships",
             return_value=[membership_future,]
@@ -165,7 +166,7 @@ class CliSubmissionTests(unittest.TestCase):
             return_value=[],
         ), patch(
             "src.gymchallenge.submission_service.load_list",
-            return_value=[],
+            side_effect=submission_storage_loader("p1"),
         ), patch(
             "src.main.load_memberships",
             return_value=[membership_departed,]
@@ -224,7 +225,7 @@ class CliSubmissionTests(unittest.TestCase):
             return_value=[],
         ), patch(
             "src.gymchallenge.submission_service.load_list",
-            return_value=[],
+            side_effect=submission_storage_loader("p1"),
         ), patch(
             "src.main.load_memberships",
             return_value=[membership_departed,]
@@ -263,7 +264,7 @@ class CliSubmissionTests(unittest.TestCase):
             return_value=[],
         ), patch(
             "src.gymchallenge.submission_service.load_list",
-            return_value=[],
+            side_effect=submission_storage_loader("p1"),
         ), patch(
             "src.main.load_memberships",
             return_value=[membership_departed,]
@@ -312,7 +313,7 @@ class CliSubmissionTests(unittest.TestCase):
             return_value=[],
         ), patch(
             "src.gymchallenge.submission_service.load_list",
-            return_value=[],
+            side_effect=submission_storage_loader("p1"),
         ), patch(
             "src.main.load_memberships",
             return_value=[membership_departed,]
@@ -354,7 +355,7 @@ class CliSubmissionTests(unittest.TestCase):
             return_value=[],
         ), patch(
             "src.gymchallenge.submission_service.load_list",
-            return_value=[],
+            side_effect=submission_storage_loader("p1"),
         ), patch(
             "src.main.load_memberships",
             return_value=[membership_active,]
@@ -396,7 +397,7 @@ class CliSubmissionTests(unittest.TestCase):
             return_value=[],
         ), patch(
             "src.gymchallenge.submission_service.load_list",
-            return_value=[],
+            side_effect=submission_storage_loader("p1"),
         ), patch(
             "src.main.load_memberships",
             return_value=[membership_active,]
@@ -438,7 +439,7 @@ class CliSubmissionTests(unittest.TestCase):
             return_value=[],
         ), patch(
             "src.gymchallenge.submission_service.load_list",
-            return_value=[],
+            side_effect=submission_storage_loader("p1"),
         ), patch(
             "src.main.load_memberships",
             return_value=[membership_active,]
@@ -496,7 +497,7 @@ class CliSubmissionTests(unittest.TestCase):
             return_value=[],
         ), patch(
             "src.gymchallenge.submission_service.load_list",
-            return_value=[],
+            side_effect=submission_storage_loader("p1"),
         ), patch(
             "src.main.load_memberships",
             return_value=[membership_active,]
@@ -541,7 +542,7 @@ class CliSubmissionTests(unittest.TestCase):
             return_value=[],
         ), patch(
             "src.gymchallenge.submission_service.load_list",
-            return_value=[],
+            side_effect=submission_storage_loader("p1"),
         ), patch(
             "src.main.load_memberships",
             return_value=[membership_departed,]

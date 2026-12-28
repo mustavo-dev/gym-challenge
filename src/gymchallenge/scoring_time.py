@@ -143,3 +143,11 @@ def last_completed_score_day(as_of: datetime, tz: ZoneInfo) -> date:
 
     else:
         return (local.date() - timedelta(days=1))
+
+def score_day_window_end(score_day: date, tz: ZoneInfo) -> datetime:
+    """Return the exclusive closing timestamp for a score day."""
+    return datetime.combine(
+        score_day + timedelta(days=1),
+        time(12, 0),
+        tzinfo=tz,
+    )

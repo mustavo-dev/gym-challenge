@@ -839,6 +839,7 @@ class ReportServiceTests(unittest.TestCase):
             as_of=as_of,
             tz=BERLIN,
             include_inactive=True,
+            system_events=[],
         )
 
         self.assertIs(result, expected_result)
@@ -850,6 +851,7 @@ class ReportServiceTests(unittest.TestCase):
             call("submissions.json"),
             call("corrections.json"),
             call("participants.json"),
+            call("system_events.json"),
         ])
 
     def test_generate_cycle_report_builds_leaderboard_from_stored_data(self):
@@ -902,6 +904,7 @@ class ReportServiceTests(unittest.TestCase):
             "submissions.json": submission_rows,
             "corrections.json": [],
             "participants.json": participant_rows,
+            "system_events.json": [],
         }
 
         with patch(
@@ -1049,3 +1052,71 @@ class ReportServiceTests(unittest.TestCase):
         self.assertTrue(membership.active_in_cycle)
         self.assertEqual(len(events), 1)
         self.assertEqual(events[0].event_id, "stale-event")
+
+    def test_report_respects_archive_and_restoration_history(self):
+        membership = Membership(
+            cycle_id=TEST_CYCLE.cycle_id,
+            participant_id="p1",
+            active_in_cycle=True,
+            joined_at=datetime(2026, 3, 1, 19, 0, tzinfo=BERLIN),
+            left_at=None,
+            inactive_reason=None,
+            inactive_effective_score_day=None,
+        )
+
+        submissions = [
+            Submission(
+                submission_id=submission_id,
+                cycle_id=TEST_CYCLE.cycle_id,
+                participant_id="p1",
+                submitted_at=timestamp,
+                points=5,
+                source="ui",
+            )
+            for submission_id, timestamp in [
+                ("s1", datetime(2026, 3, 1, 21, 0, tzinfo=BERLIN)),
+                ("s2", datetime(2026, 3, 4, 21, 0, tzinfo=BERLIN)),
+                ("s3", datetime(2026, 3, 6, 21, 0, tzinfo=BERLIN)),
+            ]
+        ]
+
+        system_events = [
+            {
+                "participant_id": "p1",
+                "event_type": "participant_archived",
+                "created_at": datetime(2026, 3, 4, 13, 0, tzinfo=BERLIN),
+            },
+            {
+                "participant_id": "p1",
+                "event_type": "participant_restored",
+                "created_at": datetime(2026, 3, 7, 9, 0, tzinfo=BERLIN),
+            },
+        ]
+
+        for include_inactive, expected in [
+            (True, [("p1", -13)]),
+            (False, []),
+        ]:
+            with self.subTest(include_inactive=include_inactive):
+                result = build_cycle_report(
+                    cycle_id=TEST_CYCLE.cycle_id,
+                    cycles=[TEST_CYCLE],
+                    memberships=[membership],
+                    membership_events=[],
+                    submissions=submissions,
+                    corrections=[],
+                    participant_rows=[
+                        {
+                            "participant_id": "p1",
+                            "first_name": "Luke",
+                            "last_name": "Walker",
+                            "archived": False,
+                        }
+                    ],
+                    as_of=datetime(2026, 3, 10, 12, 0, tzinfo=BERLIN),
+                    tz=BERLIN,
+                    include_inactive=include_inactive,
+                    system_events=system_events,
+                )
+
+                self.assertEqual(result.leaderboard, expected)
