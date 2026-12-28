@@ -209,3 +209,106 @@ backend validation and persistence.
 
 Bonus points and extra credit must be implemented through a
 separate mechanism before transitioning to hosted deployment.
+
+---
+
+## 2026-12-28 — Shared membership lifecycle reconciliation
+
+### Decision
+
+Automatic membership inactivity and reactivation must be
+processed through a shared backend lifecycle service rather
+than independent UI and CLI implementations.
+
+Membership lifecycle transitions must be reconstructed
+chronologically using valid participation history,
+historical membership eligibility, applicable manual events,
+cycle boundaries, and a deterministic evaluation timestamp.
+
+### Rationale
+
+Previous acceptance testing exposed inconsistencies between
+stored membership state, automatic inactivity, submission-based
+reactivation, and leaderboard scoring.
+
+Separate inactivity and reactivation processing paths made
+historical catch-up, repeated transitions, and consistent
+cross-interface behavior difficult to guarantee.
+
+### Result
+
+Lifecycle responsibilities are centralized in:
+
+- src/gymchallenge/lifecycle_evaluator.py
+- src/gymchallenge/lifecycle_service.py
+- src/gymchallenge/system_event_ops.py
+
+The shared lifecycle implementation supports:
+
+- Four consecutive completed, eligible missed score days.
+- Multiple inactivity and reactivation periods per cycle.
+- Same-score-day inactivity and reactivation.
+- Chronological historical catch-up.
+- Membership eligibility and cycle boundary enforcement.
+- Idempotent automatic event persistence.
+- Reconciliation of stale derived membership state.
+- Administrative membership events with required reasons.
+- Consistent CLI, Flask UI, and leaderboard behavior.
+
+The former separate CLI automatic inactivity and reactivation
+commands have been replaced by:
+
+python3 -m src.main system reconcile-lifecycle --cycle-id <id>
+
+### Local execution model
+
+Local lifecycle processing is access-driven.
+
+Reconciliation occurs through applicable participant UI
+access, successful submissions, administrative membership
+views, report generation, and explicit CLI execution.
+
+The application does not currently run an independent
+background lifecycle scheduler.
+
+### Hosted transition
+
+Independent scheduled lifecycle reconciliation remains
+deferred under HT-001.
+
+The hosted scheduler must reuse shared backend lifecycle
+logic and support timezone-aware execution, daylight saving
+time, downtime recovery, idempotent persistence, concurrency
+safety, and operational execution history.
+
+### Validation
+
+On 2026-12-28, integrated functional verification passed
+against commit 3a25f32 using an isolated Git worktree,
+controlled evaluation timestamps, real JSON persistence,
+Flask request handling, and CLI command execution.
+
+All 11 functional checkpoints passed.
+
+The accelerated 14-score-day scenario confirmed:
+
+- Two automatic inactivity transitions.
+- Two automatic reactivation transitions.
+- Same-score-day inactivity and reactivation.
+- Three valid submissions.
+- No duplicate lifecycle events.
+- No additional transitions after cycle closure.
+- Identical UI and CLI leaderboard results.
+- Expected final score of -18 points.
+
+This accelerated verification does not replace sustained
+real-time acceptance testing.
+
+### Carry-forward rule
+
+All lifecycle execution paths must use the shared backend
+implementation.
+
+The next local acceptance trial must exercise the lifecycle
+over a full 14-score-day cycle before the repaired application
+is considered ready to progress toward hosted deployment.

@@ -69,10 +69,33 @@ left_at
 inactive_reason
 inactive_effective_score_day
 Notes
-membership records are the base cycle-participation relationship
-active_in_cycle reflects current state
-inactive_effective_score_day is used to represent the score day when inactive status begins
-memberships can be further shaped by membership events
+- Membership records establish the relationship between a
+  participant and a specific challenge cycle.
+- Membership identity is determined by the combination of
+  cycle_id and participant_id.
+- active_in_cycle represents the reconciled membership state.
+- joined_at and left_at establish the participant's historical
+  membership eligibility period.
+- A participant joining during an open scoring window becomes
+  eligible for that score day.
+- A participant joining between scoring windows becomes
+  eligible when the next scoring window opens.
+- A participant leaving during an open scoring window remains
+  accountable for that score day.
+- A participant leaving between scoring windows is accountable
+  through the preceding completed score day.
+- Membership eligibility remains independent of temporary
+  active or inactive lifecycle status.
+- inactive_effective_score_day identifies the effective score
+  day of the current inactivity period.
+- Reactivation clears inactive_effective_score_day while
+  retaining inactive_reason as historical metadata.
+- Membership state is reconciled from valid participation
+  history and applicable administrative membership events.
+- Stale automatically derived membership state can be
+  repaired through lifecycle reconciliation.
+- Manual inactivity must have a corresponding historical
+  membership event.
 
 Membership Event Model
 
@@ -93,9 +116,32 @@ manual_inactive
 manual_reactivate
 auto_reactivate_submission
 Notes
-membership timeline reconstruction uses both membership rows and membership events
-same-day inactive/reactivate ordering matters for correct leaderboard behavior
-actor identity should be configuration-driven, not hardcoded
+- Membership events preserve historical lifecycle transitions
+  for a specific participant and cycle.
+- effective_score_day identifies when a transition takes
+  effect.
+- created_at identifies when the event was recorded and may
+  differ from the effective score day during historical
+  catch-up processing.
+- Automatic events use the system actor.
+- Administrative events use the configured admin identity
+  and require a nonblank reason.
+- Multiple inactivity and reactivation events may exist for
+  the same membership within a cycle.
+- Reactivation takes precedence over inactivity on the same
+  effective score day.
+- Automatic lifecycle transitions are reconstructed from
+  valid participation history and applicable manual events.
+- Previously persisted automatic events are retained for
+  historical auditability but are not the sole authority
+  for lifecycle reconstruction.
+- Automatic event persistence is idempotent using the
+  combination of cycle_id, participant_id, event_type, and
+  effective_score_day.
+- Reconciliation persists missing automatic events and
+  updates membership rows when their derived state changes.
+- Future-effective administrative events do not change
+  current membership state prematurely.
 
 Submission Model
 
@@ -239,6 +285,9 @@ configured gym timezone
 config-driven admin identity
 archive-aware report behavior
 correct membership timeline reconstruction
+chronological lifecycle reconciliation
+idempotent automatic event persistence
+historical membership eligibility boundaries
 correction precedence over base scoring
 elapsed-day-only active-cycle reporting
 

@@ -205,15 +205,49 @@ UI behavior must not silently introduce alternate scoring rules.
 
 Auto-Inactive and Reactivation Requirements
 
-The system must support auto-inactive behavior for members who miss the required threshold of days (4 consecutive days).
+- A cycle member becomes automatically inactive after four
+  consecutive completed, eligible score days without a valid
+  submission.
+- Automatic inactivity becomes effective on the following
+  score day, provided that day falls within the member's
+  eligible cycle period.
+- Incomplete and future score days must not contribute to
+  consecutive missed-day calculations.
+- Days outside the participant's membership eligibility period
+  must not contribute to inactivity calculations.
+- Inactive score days must not incur missed-day penalties.
+- A valid submission from an eligible inactive member must
+  automatically reactivate that member on the applicable
+  score day.
+- Administrative score corrections must not independently
+  establish participation or trigger automatic reactivation.
+- Multiple inactivity and reactivation periods must be
+  supported within a single cycle.
+- Reactivation must take precedence over inactivity when both
+  transitions occur on the same score day.
+- Administrative inactivity and reactivation events must
+  include a nonblank reason and configured admin identity.
+- Membership lifecycle processing must respect the configured
+  gym timezone and historical membership eligibility.
+- Lifecycle reconciliation must reconstruct transitions
+  chronologically, including transitions missed during periods
+  without application access.
+- Repeated reconciliation must not create duplicate automatic
+  membership events.
+- The CLI, Flask UI, and reporting services must use shared
+  backend lifecycle logic.
+- Reporting must reflect reconstructed membership history
+  rather than relying solely on the stored current membership
+  state.
+- Automatic inactivity must not be generated outside the
+  cycle date range.
 
-The system must support reactivation after a valid submission when applicable.
+The local application performs lifecycle reconciliation
+through application access, valid submissions, administration,
+reporting, and explicit CLI reconciliation.
 
-Membership timeline reconstruction and leaderboard behavior must correctly reflect:
-
-stored inactive state
-same-day inactive/reactivate ordering
-valid reactivation scoring behavior
+Independent scheduled lifecycle processing is deferred to
+the hosted transition under HT-001.
 
 Report Requirements
 
@@ -221,10 +255,12 @@ The system must allow leaderboard report export for a selected cycle.
 
 Leaderboard report generation must:
 
-use display name only in export
+export rank, participant ID, display name, and total points
 exclude archived participants from normal export paths
 support configured runtime timezone behavior
-limit active-cycle scoring to elapsed days only
+include completed score days and valid participation during
+the current open score day without applying premature
+missed-day penalties
 support inactive inclusion behavior where explicitly requested
 
 Report output must align with operator expectations and remain readable.

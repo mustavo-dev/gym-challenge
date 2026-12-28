@@ -132,11 +132,60 @@ The latest correction takes precedence in score computation.
 
 Corrections must not be used to award bonus points or extra credit.
 
+Membership Lifecycle Behavior
+
+The application automatically reconciles membership
+lifecycle state through applicable participant access,
+successful submissions, administrative membership views,
+and report generation.
+
+After four consecutive completed, eligible missed score
+days, a member becomes automatically inactive effective
+the following eligible score day.
+
+Inactive score days do not incur missed-day penalties.
+
+An eligible inactive member may submit valid points during
+the normal scoring window. A successful valid submission
+automatically reactivates the member.
+
+Multiple inactivity and reactivation periods are supported
+within a single cycle.
+
+Membership inactivity does not independently remove a
+participant from the submission choices. Archived or
+departed participants are excluded as applicable.
+
+The CLI can explicitly reconcile an existing started cycle:
+
+```bash
+python3 -m src.main system reconcile-lifecycle \
+    --cycle-id spring26
+```
+
+Replace spring26 with the actual cycle identifier.
+
+Repeated reconciliation must not generate duplicate
+automatic membership events.
+
+The current local application does not independently
+reconcile lifecycle state in the background when no
+application operation is running.
+
 Reports behavior
-Leaderboard report generation now:
-exports display name only
-excludes archived participants
-limits active-cycle scoring to elapsed days so far
+
+Leaderboard report generation:
+
+- Reconciles the selected cycle's membership lifecycle.
+- Exports rank, participant ID, display name, and total points.
+- Excludes archived participants.
+- Supports optional inclusion of inactive members.
+- Respects historical membership eligibility.
+- Excludes inactive score days from scoring.
+- Includes valid current score-day participation without
+  applying premature missed-day penalties.
+
+The UI and CLI use the same backend report service.
 
 Local Data Files
 The UI uses the same local JSON runtime files as the CLI.
@@ -166,6 +215,12 @@ successful submission shows recorded timestamp
 corrections page filters eligible participants by score day
 reports export successfully
 archived participants do not appear in normal leaderboard export paths
+participant access reconciles applicable lifecycle state
+eligible inactive members remain available for submission
+valid inactive-member submission triggers reactivation
+admin membership state reflects reconciled lifecycle history
+repeated reconciliation does not duplicate membership events
+UI and CLI reports produce identical results for the same data
 
 Automated Validation
 
@@ -187,25 +242,54 @@ This test pack verifies correction domain rules, persistence,
 CLI integration, UI regression behavior, and existing scoring
 override behavior.
 
-Run broader test packs as needed before the next 7-day QA cycle.
+Lifecycle and reporting validation:
+
+```bash
+python3 -m unittest -v \
+    tests.test_lifecycle_evaluator \
+    tests.test_lifecycle_service \
+    tests.test_system_event_ops \
+    tests.test_cli_lifecycle \
+    tests.test_cli_submission \
+    tests.test_report_service \
+    tests.test_ui_alpha_regressions \
+    tests.test_cli_report
+```
+
+Full automated validation:
+
+```bash
+./scripts/run.sh test
+```
 
 QA Sequence
-Current intended sequence:
-configure local instance through instance/config.py
-run automated validation
-run local smoke test
-run full 7-day local QA
-review findings
-only after QA passes, prepare hosted deployment
+
+The current intended sequence is:
+
+1. Configure the local instance.
+2. Complete outstanding local repairs.
+3. Run automated validation.
+4. Run integrated functional verification.
+5. Run local smoke testing.
+6. Complete documentation alignment and pre-trial review.
+7. Run the full 14-score-day local acceptance trial.
+8. Review acceptance findings.
+9. Complete required pre-hosted work.
+10. Prepare hosted deployment.
+
+Accelerated functional verification does not replace the
+real-time acceptance trial.
 
 Hosted Deployment Note
 
-The UI is still validated locally first.
+The UI remains validated locally first.
 
-Do not treat a local development server run as production deployment.
+A running local Flask development server is not a
+production deployment.
 
-Hosted deployment comes after:
-config verification
-automated tests
-local smoke testing
-7-day local QA
+Hosted deployment requires successful local acceptance
+testing and completion of the required pre-hosted work.
+
+Hosted validation must also address security, concurrent
+operations, persistent storage, independent lifecycle
+scheduling, and multi-device behavior.

@@ -1,4 +1,4 @@
-# CLI Spec (M1 MVP)
+# CLI Specification
 
 ## cycle
 
@@ -32,47 +32,189 @@ Output includes:
 
 This command is intended for administrative inspection and debugging.
 
-### Future CLI Commands
-
-The following commands are planned for later implementation:
-
-- `cycle show --cycle-id <id>`
-
 ## participant
 
-* participant add --name "Last, First"
-* participant list
-* participant deactivate --name "Last, First"
+### participant add
 
-## member
+Registers a new participant.
 
-* member add --cycle-id ... --name "Last, First"
-* member remove --cycle-id ... --name "Last, First"
-* member list --cycle-id ...
+```bash
+python3 -m src.main participant add \
+    --first Luke \
+    --last Walker
+```
+
+Both arguments are required.
+
+The application generates a participant identifier used
+by subsequent membership, submission, and correction
+operations.
+
+## membership
+
+### membership add
+
+Adds an existing participant to a challenge cycle.
+
+```bash
+python3 -m src.main membership add \
+    --cycle-id spring26 \
+    --participant-id walker-luke-01
+```
+
+Both arguments are required.
+
+Membership eligibility is established using the recorded
+join timestamp and configured scoring-window rules.
 
 ### Membership State Changes
 
-Membership commands create historical events.
+Administrative membership state changes are recorded as
+historical membership events.
 
-Examples:
+Supported lifecycle commands:
 
-membership deactivate
-membership reactivate
+- `membership deactivate --cycle-id <id> --participant-id <id> --effective-day YYYY-MM-DD --reason "..."`
+- `membership reactivate --cycle-id <id> --participant-id <id> --effective-day YYYY-MM-DD --reason "..."`
 
-These commands do not overwrite previous status information.
-Instead they create a **membership event** which becomes part of the participant's historical timeline.
+Both commands require an existing cycle, an existing
+membership, an eligible effective score day, and a nonblank
+administrative reason.
 
-Automatic system actions (auto-inactive or auto-reactivation via submission) also create events.
+Administrative identity and event creation timestamps use
+runtime configuration.
 
-## checkin
+Previous membership events are preserved. Current membership
+state is reconciled from applicable administrative events
+and reconstructed automatic lifecycle transitions.
 
-* checkin record --cycle-id ... --name "Last, First" --points N \[--at "YYYY-MM-DDTHH:MM"]
-* checkin import --cycle-id ... --csv path.csv
+Future-effective administrative events do not change current
+membership state before becoming applicable.
 
-## admin
+## submission
 
-* admin reactivate --cycle-id ... --name "Last, First" [--effective-day YYYY-MM-DD] --reason "..."
-* admin apply-auto-inactive --cycle-id ... --through YYYY-MM-DD
+### submission add
+
+Records a participant score submission.
+
+```bash
+python3 -m src.main submission add \
+    --cycle-id spring26 \
+    --participant-id walker-luke-01 \
+    --points 4
+```
+
+Required arguments:
+
+- `--cycle-id`
+- `--participant-id`
+- `--points`
+
+Optional argument:
+
+- `--submitted-at` — ISO 8601 submission timestamp.
+  Defaults to the current runtime timestamp.
+
+Example with an explicit historical submission timestamp:
+
+```bash
+python3 -m src.main submission add \
+    --cycle-id spring26 \
+    --participant-id walker-luke-01 \
+    --points 4 \
+    --submitted-at "2026-03-06T21:00:00+01:00"
+```
+
+### Submission Rules
+
+- The specified cycle and membership must exist.
+- The participant must be eligible at the submission
+  timestamp.
+- The submission timestamp must be timezone-aware.
+- The submission must fall within a valid scoring window
+  and cycle score-day range.
+- Points must be between -3 and 5, inclusive.
+- Duplicate submissions for the same participant, cycle,
+  and score day are rejected.
+
+The CLI and Flask UI use shared submission validation
+and persistence.
+
+Successful CLI submissions trigger lifecycle reconciliation
+using the current evaluation timestamp.
+
+A valid submission from an eligible inactive member can
+produce automatic reactivation.
+
+## system
+
+### system reconcile-lifecycle
+
+Reconstructs and reconciles membership lifecycle transitions
+for a selected cycle.
+
+```bash
+python3 -m src.main system reconcile-lifecycle \
+    --cycle-id spring26
+```
+
+Rules:
+
+- The specified cycle must exist.
+- Planned cycles are rejected.
+- Active and closed cycles may be reconciled.
+- Reconciliation uses the configured gym timezone.
+- Membership history is evaluated chronologically.
+- Automatic inactivity and submission-based reactivation are
+  processed together.
+- Missing automatic membership events are persisted.
+- Membership records are updated when their derived state
+  changes.
+- Repeated reconciliation must not create duplicate events.
+
+This command replaces the former separate automatic
+inactivity and automatic reactivation commands.
+
+Date-range arguments are no longer required because
+reconciliation evaluates the membership's eligible cycle
+history through the current evaluation timestamp.
+
+### system generate-demo-data
+
+Generates a deterministic demonstration dataset for
+development and validation purposes.
+
+Command help:
+
+```bash
+python3 -m src.main system generate-demo-data --help
+```
+
+Required arguments:
+
+- `--cycle-id`
+- `--from-day`
+- `--to-day`
+
+Optional arguments:
+
+- `--participants`
+- `--seed`
+- `--miss-rate`
+
+This command is intended for controlled development
+and test environments.
+
+Demo data generation must not be executed against a live
+customer dataset.
+
+Known status:
+
+The demo data generator currently has two outstanding
+automated test errors requiring investigation.
+
+Its retention and operational suitability must be reviewed
+before release.
 
 ## correction
 
@@ -119,6 +261,40 @@ Invalid corrections are rejected before correction persistence.
 
 ## report
 
-* report leaderboard --cycle-id ... --from YYYY-MM-DD --to YYYY-MM-DD
-* report export --cycle-id ... --from ... --to ... --out out/leaderboard.csv
-* report whatsapp --cycle-id ... --from ... --to ...
+Generates and exports a leaderboard for a selected cycle.
+
+```bash
+python3 -m src.main report --cycle-id spring26
+```
+
+Optional argument:
+
+- `--include-inactive`
+
+Report generation reconciles the selected cycle's lifecycle
+before computing leaderboard results.
+
+The reporting period is derived from the cycle dates,
+configured gym timezone, and current evaluation timestamp.
+
+Closed cycles use their complete score-day range.
+
+Active cycles include completed score days and applicable
+current score-day participation without prematurely applying
+missed-day penalties.
+
+Reports exclude archived participants from normal export
+paths and exclude inactive members unless explicitly requested.
+
+CSV exports are written to:
+
+`exports/leaderboard_<cycle_id>.csv`
+
+CSV columns:
+
+- Rank
+- Participant ID
+- Display Name
+- Total Points
+
+The CLI and Flask UI use the same backend report service.

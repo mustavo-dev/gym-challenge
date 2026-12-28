@@ -15,9 +15,11 @@ Flask Route
 ↓
 UI Service / Config Helper
 ↓
-Backend Loaders / Domain Logic
+Shared Backend Application Services
 ↓
-JSON Storage
+Domain Logic / Storage Operations
+↓
+JSON Runtime Data
 
 Example request path:
 
@@ -39,9 +41,13 @@ POST /submit
 ↓
 `src/ui/config.py` (`get_ui_timezone`)
 ↓
-score-day and submission logic
+Shared submission validation and persistence
+(`submission_service.py`)
 ↓
-JSON storage append
+Shared lifecycle reconciliation
+(`lifecycle_service.py`)
+↓
+Redirect / submission feedback
 
 ---
 
@@ -175,11 +181,95 @@ administrative correction validation errors displayed through
 Flask flash messages
 append-only administrative correction history
 archived participants excluded from normal leaderboard export paths
-active-cycle leaderboard reporting limited to elapsed days
+active-cycle leaderboard reporting includes completed days
+and valid current score-day participation without premature
+missed-day penalties
 submit success feedback includes recorded timestamp
 admin submissions now expose score day and better timestamp sorting
 runtime timezone behavior is configured, not hardcoded
 admin/runtime actor identity is now config-driven
+shared UI and CLI submission validation and persistence
+automatic lifecycle reconciliation during participant access
+multiple inactivity and reactivation periods within a cycle
+chronological lifecycle catch-up after periods without access
+idempotent automatic membership event persistence
+reconciled membership state before administrative display
+reconstructed lifecycle history in leaderboard computation
+historical membership eligibility enforced during submissions
+
+## Membership Lifecycle Integration
+
+The Flask UI delegates lifecycle processing to:
+
+`src/gymchallenge/lifecycle_service.py`
+
+Routes do not independently implement automatic inactivity
+detection or automatic reactivation rules.
+
+### Participant Submission Page
+
+`/submit`
+
+Access during an active cycle triggers lifecycle
+reconciliation.
+
+Successful submissions also trigger reconciliation so that
+eligible inactive members can be automatically reactivated.
+
+Temporarily inactive members remain eligible for submission
+when their underlying membership and submission timing
+permit participation.
+
+Participants who have departed a cycle are excluded from
+submission choices after their departure timestamp.
+
+Archived participants are excluded from normal submission
+choices.
+
+### Administrative Membership Page
+
+`/admin/memberships`
+
+Started cycles are reconciled before membership status
+is loaded for display.
+
+This includes active and closed cycles, allowing historical
+catch-up without generating transitions outside eligible
+cycle boundaries.
+
+Planned cycles are excluded from lifecycle processing.
+
+### Administrative Reporting
+
+`/admin/reports`
+
+The route delegates report generation to the shared
+backend report service.
+
+The selected cycle is reconciled before leaderboard
+generation.
+
+UI and CLI reports use identical backend scoring and
+membership lifecycle rules.
+
+### Deferred Administrative UI Capabilities
+
+The backend and CLI support administrative inactivity
+and reactivation events with required reasons.
+
+Equivalent administrative membership-state controls
+are deferred UI work.
+
+Historical membership event visibility within the admin
+history page remains deferred.
+
+### Execution Boundary
+
+Current UI-triggered reconciliation is part of the local
+runtime execution model.
+
+Independent scheduled lifecycle processing will be addressed
+during the hosted transition under HT-001.
 
 ## Storage Model
 The current build still uses local JSON runtime storage.

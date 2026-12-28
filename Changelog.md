@@ -56,6 +56,80 @@ The v1.2 build remains in development and is not ready for hosted deployment or 
 - Local acceptance testing remains required before release
   or hosted deployment preparation.
 
+### Repair and validation update — 2026-12-28
+
+#### Shared membership lifecycle repair
+
+- Implemented chronological automatic lifecycle transition
+  reconstruction through `lifecycle_evaluator.py`.
+- Added shared lifecycle collection, membership reconciliation,
+  and persistence through `lifecycle_service.py`.
+- Enforced historical membership eligibility and cycle
+  boundaries during lifecycle evaluation.
+- Restricted missed-day inactivity calculations to completed,
+  eligible score days.
+- Supported multiple automatic inactivity and reactivation
+  periods within a single cycle.
+- Supported inactivity and reactivation on the same score day.
+- Added idempotent automatic membership event persistence.
+- Added reconciliation of stale derived membership state.
+- Centralized administrative membership event recording with
+  required reasons and configured administrative identity.
+
+#### Application integration
+
+- Integrated shared lifecycle reconciliation into participant
+  UI access and successful UI submissions.
+- Integrated lifecycle reconciliation into administrative
+  membership views.
+- Integrated shared lifecycle processing into CLI submissions
+  and administrative membership state changes.
+- Replaced separate CLI automatic inactivity and reactivation
+  commands with `system reconcile-lifecycle`.
+- Integrated shared lifecycle reconstruction into UI and CLI
+  leaderboard reporting.
+- Preserved historical membership events while deriving
+  automatic lifecycle behavior from valid participation
+  history and applicable administrative events.
+
+#### Validation
+
+- Full automated suite: 321 of 323 tests passed.
+- Two outstanding demo data generator errors remain unresolved.
+- Integrated functional verification: 11 of 11 checkpoints
+  passed against commit `3a25f32`.
+- Functional verification used an isolated Git worktree,
+  controlled evaluation timestamps, real JSON persistence,
+  Flask request handling, and CLI command execution.
+- A simulated 14-score-day cycle produced two inactivity
+  transitions, two reactivation transitions, and three
+  valid submissions.
+- UI and CLI leaderboard results matched the expected
+  final score of -18 points.
+- Repeated reconciliation did not duplicate automatic events.
+- Closed-cycle reconciliation generated no additional
+  lifecycle transitions.
+
+#### Documentation
+
+- Updated requirements, data model, CLI specification,
+  architectural decisions, architecture diagrams, UI runbook,
+  configuration guidance, and release direction.
+- Documented access-driven local lifecycle execution.
+- Retained independent scheduled lifecycle execution as
+  hosted-transition work under HT-001.
+
+#### Release status
+
+Shared lifecycle repair implementation and accelerated
+functional verification are complete.
+
+Remaining local defects, outstanding test errors, and the
+next 14-score-day real-time acceptance trial must be
+addressed before release progression.
+
+The application remains at version 1.2.0-dev.
+
 ## [1.1.0-dev] - 2026-04-09
 
 ### Status

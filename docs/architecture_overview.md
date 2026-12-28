@@ -1,56 +1,103 @@
 # Gym Challenge — System Architecture (Overview)
 
-This diagram shows the high-level structure of the gym-challenge system.
+This document describes the high-level architecture of
+the gym-challenge application.
 
 ## Summary
 
-The system is organized into four logical layers:
+The application is organized into five logical layers:
 
-1. CLI command interface
-2. domain logic and rules
-3. storage helpers
-4. JSON data files
+1. Interface layer.
+2. Application service layer.
+3. Domain logic layer.
+4. Storage layer.
+5. Persistent data layer.
 
-The CLI interacts only with domain logic.  
-Domain logic handles all business rules before data is written to storage.
+Both the CLI and Flask UI use shared backend services and
+domain rules.
 
-This structure ensures consistent behavior across CLI commands and future UI integrations.
+Business logic must not be independently implemented
+within individual application interfaces.
 
-                    gym-challenge
-                         │
-                         ▼
-                  CLI Command Layer
-                         │
-     ┌───────────────────┼───────────────────┐
-     │                   │                   │
-     ▼                   ▼                   ▼
- Participant        Cycle Commands      Report / System
- Commands                                Automation
-     │                   │                   │
-     └──────────────┬────┴────┬─────────────┘
-                    ▼         ▼
-              Domain Logic / Rules Engine
-                    │
-    ┌───────────────┼─────────────────────────────────────┐
-    │               │                 │                   │
-    ▼               ▼                 ▼                   ▼
- Scoring Engine   Membership       Cycle Timeline     Reactivation /
-                  Timeline         + Status Logic     Auto-Inactive Logic
-    │               │                 │                   │
-    └───────────────┴─────────────────┴───────────────────┘
-                            │
-                            ▼
-                     Storage / JSON Layer
-                            │
-    ┌───────────────┬───────────────┬───────────────┬───────────────┐
-    │               │               │               │               │
-    ▼               ▼               ▼               ▼               ▼
-participants   memberships     submissions    corrections    membership_events
-.json          .json           .json          .json          .json
-                            │
-                            ▼
-                         cycles.json
-                            │
-                            ▼
-                         exports/
-                    leaderboard CSV files
+## Architecture
+
+```text
+                     Gym Challenge
+                           |
+              +------------+------------+
+              |                         |
+              v                         v
+             CLI                     Flask UI
+              |                         |
+              +------------+------------+
+                           |
+                           v
+                Shared Application Services
+
+                  Submission Service
+                  Correction Service
+                  Lifecycle Service
+                  Report Service
+                           |
+               +-----------+-----------+
+               |                       |
+               v                       v
+          Domain Logic            Storage Helpers
+
+          Scoring Rules           JSON Read / Write
+          Cycle Timeline          Event Persistence
+          Membership Eligibility  Record Operations
+          Lifecycle Evaluation    Identity Generation
+          Membership Timeline
+               |                       |
+               +-----------+-----------+
+                           |
+                           v
+                   Persistent Runtime Data
+
+                   participants.json
+                   memberships.json
+                   membership_events.json
+                   submissions.json
+                   corrections.json
+                   cycles.json
+                   system_events.json
+                           |
+                           v
+                     Report Exports
+                   Leaderboard CSV Files
+```
+
+## Configuration
+
+Customer identity, administrative identity, and runtime
+timezone behavior are configuration-driven.
+
+The primary customer-specific configuration source is:
+
+`instance/config.py`
+
+Configuration remains separate from challenge runtime data.
+
+## Membership Lifecycle
+
+The shared lifecycle implementation reconstructs automatic
+inactivity and reactivation chronologically using valid
+participation history, membership eligibility, cycle
+boundaries, administrative events, and evaluation time.
+
+Both application interfaces use the same lifecycle service.
+
+Repeated reconciliation does not create duplicate automatic
+membership events.
+
+## Local Execution
+
+The current implementation uses local JSON persistence
+and access-driven lifecycle reconciliation.
+
+Independent scheduled reconciliation and database-backed
+persistence remain part of the future hosted transition.
+
+The local implementation must pass acceptance testing
+before hosted deployment preparation proceeds.

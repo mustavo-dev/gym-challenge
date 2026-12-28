@@ -1,7 +1,7 @@
 # gym-challenge
 
 **Current Version:** 1.2.0-dev
-**Current Status:** Post-v1.2 acceptance trial. Known scoring and membership lifecycle defects remain under investigation; not ready for release.
+**Current Status:** Post-v1.2 acceptance trial repair phase. Shared lifecycle repair implemented and functionally verified. Remaining local repairs and acceptance validation are required before release.
 
 `gym-challenge` is a Python CLI and Flask UI application for managing recurring fitness challenges. It handles participants, cycle membership, daily score submissions, missed-day penalties, inactive and reactivation behavior, admin corrections, leaderboard reporting, and system history.
 
@@ -25,17 +25,51 @@ The system currently includes:
 
 ## Current Development State
 
-Version `1.2.0-dev` has completed a seven-day acceptance trial focused primarily on validating inactive and reactivation behavior after repairs made following the v1.1 beta test.
+Version `1.2.0-dev` remains in active development following
+the seven-day acceptance trial that exposed scoring and
+membership lifecycle inconsistencies.
 
-The trial exposed additional scoring and membership-state defects that still need investigation and repair. The project is therefore not ready for real release or hosted deployment.
+The shared membership lifecycle repair has now been
+implemented across the backend, CLI, Flask UI, and reporting
+services.
+
+Completed repair work includes:
+
+- Historical membership eligibility enforcement.
+- Shared submission validation and persistence.
+- Shared administrative correction validation and persistence.
+- Chronological lifecycle transition reconstruction.
+- Multiple inactivity and reactivation periods per cycle.
+- Idempotent automatic membership event persistence.
+- Reconciliation of stale derived membership state.
+- Consistent UI and CLI lifecycle behavior.
+- Correct historical leaderboard scoring.
+
+On December 28, 2026, accelerated integrated functional
+verification passed against commit `3a25f32`.
+
+The verification exercised a 14-score-day cycle using real
+JSON persistence, Flask request handling, CLI command
+execution, and controlled evaluation timestamps.
+
+All 11 functional checkpoints passed, including two inactivity
+transitions, two reactivation transitions, and identical UI
+and CLI leaderboard results.
+
+This verification does not replace sustained real-time
+acceptance testing.
 
 Current priorities are:
 
-1. Investigate and repair defects discovered during the v1.2 acceptance trial.
-2. Improve admin visibility into participant submission and membership state.
-3. Complete another validation cycle after repairs.
-4. Prepare for hosted deployment and multi-device testing.
-5. Complete final documentation and release readiness work.
+1. Complete remaining local defect repairs.
+2. Resolve outstanding automated test failures.
+3. Review documentation and implementation alignment.
+4. Complete local smoke testing and pre-trial review.
+5. Conduct the next 14-score-day local acceptance trial.
+6. Complete required pre-hosted work.
+7. Prepare for hosted deployment and multi-device validation.
+
+The project is not yet ready for production release.
 
 ## Acceptance Testing
 
@@ -51,15 +85,17 @@ The second week-long trial validated repairs made after alpha testing. It expose
 
 ### v1.2 — Release-Candidate Validation Trial
 
-The third seven-day trial tested the repaired inactive and reactivation lifecycle. It confirmed some corrected behavior while exposing additional membership-state and leaderboard inconsistencies that remain under investigation.
+The third seven-day trial tested the repaired inactive and
+reactivation lifecycle. It confirmed some corrected behavior
+while exposing additional membership-state and leaderboard
+inconsistencies.
 
-Detailed trial plans, exported leaderboards, screenshots, and manual verification documents are preserved under:
+These lifecycle defects have since undergone a shared
+backend repair and accelerated functional verification.
 
-* `tests/v1.0_Acceptance_Test_Data/`
-* `tests/v1.1_Acceptance_Test_Data/`
-* `tests/v1.2_Acceptance_Trial_Data/`
-
-These artifacts are intentionally retained as development and validation evidence.
+The next acceptance trial will span 14 score days to
+validate repeated inactivity and reactivation periods
+under sustained real-time application use.
 
 ## Configuration
 
@@ -136,20 +172,41 @@ python3 run_ui.py
 
 ## Testing
 
-The repository includes automated unit and regression tests covering scoring, cycles, memberships, corrections, submissions, configuration, lifecycle behavior, storage, leaderboard generation, and UI services.
+The repository includes automated unit and regression tests
+covering scoring, cycles, memberships, corrections, submissions,
+configuration, lifecycle behavior, storage, leaderboard
+generation, and UI services.
 
-A targeted validation pack used during recent repair work can be run with:
+Run the full automated test suite from the repository root:
 
 ```bash
-python3 -m unittest \
-  tests.test_ui_alpha_regressions \
-  tests.test_ui_app_config \
-  tests.test_ui_config_helpers \
-  tests.test_submission_ui_service \
-  tests.test_runtime_config
+./scripts/run.sh test
 ```
 
-Acceptance-test evidence is preserved separately from the automated test suite so actual observed behavior can be compared against intended requirements.
+Targeted lifecycle validation can be performed with:
+
+```bash
+python3 -m unittest -v \
+    tests.test_lifecycle_evaluator \
+    tests.test_lifecycle_service \
+    tests.test_system_event_ops \
+    tests.test_cli_lifecycle \
+    tests.test_cli_submission \
+    tests.test_report_service \
+    tests.test_ui_alpha_regressions \
+    tests.test_cli_report
+```
+
+Integrated functional verification exercises actual
+application workflows and persistent runtime data in an
+isolated test environment.
+
+Acceptance-test evidence is preserved separately from the
+automated test suite so actual observed behavior can be
+compared against intended requirements.
+
+Automated tests and accelerated functional verification
+do not replace sustained real-time acceptance testing.
 
 ## Project Structure
 
@@ -183,12 +240,17 @@ Runtime JSON files, generated CSV exports, and the real local configuration are 
 The current development path is:
 
 ```text
-v1.2 defect investigation and repair
-→ local regression validation
-→ next acceptance trial
+v1.2 local defect repair
+→ automated regression validation
+→ local functional verification
+→ documentation alignment and pre-trial review
+→ 14-score-day local acceptance trial
+→ required pre-hosted work
 → hosted deployment preparation
-→ multi-device hosted validation
+→ hosted and multi-device validation
 → release readiness
 ```
 
-The long-term goal is for standard deployment to require configuration changes rather than customer-specific edits to core application logic.
+The long-term goal is for standard deployment to require
+configuration changes rather than customer-specific edits
+to core application logic.

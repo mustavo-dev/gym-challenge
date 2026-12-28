@@ -7,9 +7,10 @@ This document describes the internal structure of the project for developers.
 
 The project follows a layered structure.
 
-**CLI Layer**
+**Interface Layer**
 
-Handles command parsing and user interaction.
+Handles CLI command parsing, Flask request handling,
+user interaction, and presentation of results.
 
 **Application Service Layer**
 
@@ -52,74 +53,63 @@ results or validation errors.
 Business rules must not be independently duplicated across
 CLI and UI entry points.
 
-┌─────────────────────────────────────────────────────────────┐
-│                        CLI ENTRYPOINT                       │
-│                         src/main.py                         │
-└─────────────────────────────────────────────────────────────┘
-                              │
-                              ▼
-┌─────────────────────────────────────────────────────────────┐
-│                     COMMAND FUNCTIONS                       │
-│ participant / membership / submission / correction / cycle │
-│ report / system apply-auto-inactive / auto-reactivate      │
-└─────────────────────────────────────────────────────────────┘
-                              │
-                              ▼
-┌─────────────────────────────────────────────────────────────┐
-│                     DOMAIN / RULES LAYER                    │
-├─────────────────────────────────────────────────────────────┤
-│ scoring_engine.py                                           │
-│   - compute_daily_scores                                    │
-│   - build_leaderboard                                       │
-│   - detect_auto_inactive                                    │
-│   - apply_auto_inactive                                     │
-│   - reactivate_member                                       │
-│                                                             │
-│ membership_timeline.py                                      │
-│   - build_active_day_map                                    │
-│                                                             │
-│ reactivation_ops.py                                         │
-│   - detect_auto_reactivate                                  │
-│                                                             │
-│ cycle_timeline.py                                           │
-│   - cycle_window_start / cycle_window_end                   │
-│   - cycle_status                                            │
-│   - cycle_overlaps_existing                                 │
-│                                                             │
-│ cycle_rules.py / scoring_time.py                            │
-│   - score_day rules                                         │
-│   - check-in window rules                                   │
-└─────────────────────────────────────────────────────────────┘
-                              │
-                              ▼
-┌─────────────────────────────────────────────────────────────┐
-│                      STORAGE HELPERS                        │
-├─────────────────────────────────────────────────────────────┤
-│ storage_json.py                                             │
-│ storage_ops.py                                              │
-│ participant_ops.py                                          │
-│ cycle_ops.py                                                │
-│ cycle_store.py                                              │
-│ membership_store.py                                         │
-│ membership_event_ops.py                                     │
-│ membership_event_store.py                                   │
-│ system_event_ops.py                                         │
-│ id_ops.py                                                   │
-│ data_paths.py                                               │
-└─────────────────────────────────────────────────────────────┘
-                              │
-                              ▼
-┌─────────────────────────────────────────────────────────────┐
-│                         DATA FILES                          │
-├─────────────────────────────────────────────────────────────┤
-│ data/participants.json                                      │
-│ data/memberships.json                                       │
-│ data/submissions.json                                       │
-│ data/corrections.json                                       │
-│ data/membership_events.json                                 │
-│ data/cycles.json                                            │
-│ exports/*.csv                                               │
-└─────────────────────────────────────────────────────────────┘
+## Application Architecture
+
+```text
+              INTERFACE LAYER
+
+     CLI                      Flask UI
+  src/main.py              src/ui/routes/
+       |                         |
+       +------------+------------+
+                    |
+                    v
+          APPLICATION SERVICES
+
+          submission_service.py
+          correction_service.py
+          lifecycle_service.py
+          report_service.py
+                    |
+          +---------+---------+
+          |                   |
+          v                   v
+     DOMAIN LOGIC        STORAGE OPERATIONS
+
+  scoring_engine.py      storage_json.py
+  lifecycle_evaluator.py storage_ops.py
+  membership_timeline.py membership_store.py
+  membership_ops.py      membership_event_ops.py
+  submission_ops.py      system_event_ops.py
+  correction_ops.py      id_ops.py
+  scoring_rules.py       data_paths.py
+  scoring_time.py             |
+  cycle_timeline.py           |
+          |                   |
+          +---------+---------+
+                    |
+                    v
+              PERSISTENT DATA
+
+          participants.json
+          memberships.json
+          membership_events.json
+          submissions.json
+          corrections.json
+          cycles.json
+          system_events.json
+
+              REPORT OUTPUT
+
+          exports/*.csv
+```
+
+Application services coordinate domain evaluation and storage
+operations. Domain evaluation remains independent of the
+interface initiating the operation.
+
+The diagram represents the primary shared application
+workflows rather than every individual module dependency.
 
 ## Shared Submission and Correction Services
 
@@ -170,6 +160,133 @@ ID generation, or record persistence.
 
 `daily_points_in_range()` enforces the inclusive daily points
 range of -3 through 5 for both submissions and corrections.
+
+## Shared Lifecycle Service
+
+Membership lifecycle processing is centralized in:
+
+`src/gymchallenge/lifecycle_service.py`
+
+The shared service coordinates chronological transition
+evaluation, membership state reconciliation, and idempotent
+event persistence.
+
+### Lifecycle Evaluation
+
+`lifecycle_evaluator.py`
+
+- Reconstructs automatic lifecycle transitions chronologically.
+- Evaluates valid participation and consecutive completed
+  missed score days.
+- Applies historical membership eligibility boundaries.
+- Incorporates applicable administrative membership events.
+- Restricts automatic transitions to the eligible cycle period.
+- Returns transitions without modifying or persisting data.
+
+### Lifecycle Service Operations
+
+`collect_lifecycle_transitions()`
+
+- Filters memberships to the selected cycle.
+- Filters submissions through shared submission validation.
+- Computes daily participation history.
+- Collects automatic lifecycle transitions for each membership.
+- Returns transitions in deterministic chronological order.
+
+`reconcile_membership_state()`
+
+- Reconstructs derived membership state.
+- Incorporates applicable administrative membership events.
+- Resolves same-day inactivity and reactivation ordering.
+- Repairs stale automatically derived membership state.
+- Returns reconciled membership data without persisting it.
+
+`reconcile_cycle_lifecycle()`
+
+- Loads stored membership, submission, and event data.
+- Collects lifecycle transitions for the selected cycle.
+- Reconciles membership state.
+- Persists missing automatic membership events.
+- Updates membership rows when reconciled state changes.
+- Returns newly persisted automatic events.
+
+`record_manual_lifecycle_event()`
+
+- Validates administrative lifecycle requests.
+- Requires a nonblank administrative reason.
+- Records an administrative membership event.
+- Reconciles membership state when applicable.
+
+### Lifecycle Persistence
+
+`system_event_ops.py` provides idempotent automatic
+membership event persistence through:
+
+`append_missing_lifecycle_events()`
+
+Automatic event uniqueness is determined by:
+
+- cycle_id
+- participant_id
+- event_type
+- effective_score_day
+
+Existing events are preserved. Repeated reconciliation
+does not generate duplicate automatic events.
+
+Event persistence and membership-row persistence remain
+separate JSON storage operations. Transactional consistency
+and concurrent writes require additional consideration
+during the hosted transition.
+
+### Lifecycle Integration Points
+
+The shared lifecycle service is invoked through:
+
+- Participant UI access during an active cycle.
+- Successful UI submissions.
+- Successful CLI submissions.
+- Administrative membership views.
+- Administrative CLI membership state changes.
+- UI and CLI report generation.
+- Explicit CLI lifecycle reconciliation.
+
+The supported explicit reconciliation command is:
+
+```bash
+python3 -m src.main system reconcile-lifecycle \
+    --cycle-id spring26
+```
+
+Separate automatic inactivity and automatic reactivation
+CLI commands have been retired.
+
+### Reporting Integration
+
+`report_service.py` coordinates leaderboard reporting.
+
+Report generation reconciles the selected cycle before
+loading the updated runtime data.
+
+Report construction uses reconstructed automatic lifecycle
+transitions and applicable administrative events to establish
+membership state and historical scoring eligibility.
+
+Previously persisted automatic events remain available for
+auditability without being treated as unquestionable
+scoring authority.
+
+### Local and Hosted Lifecycle Execution
+
+The current local implementation performs lifecycle
+reconciliation on access and through explicit operations.
+
+A continuously running background scheduler is not part
+of the current local implementation.
+
+Independent scheduled execution, downtime recovery,
+concurrent operation safety, and scheduler execution history
+remain hosted-transition requirements under HT-001.
 
 ### Import and Testing Conventions
 
