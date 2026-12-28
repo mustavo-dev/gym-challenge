@@ -25,13 +25,6 @@ def build_cycle_name(season: str, year: int) -> str:
 
     return f"{season_n.capitalize()} {year}"
 
-
-def has_active_cycle(rows: list[dict[str, Any]]) -> bool:
-    for r in rows:
-        if r.get("active") is True:
-            return True
-    return False
-
 def has_cycle_id(rows: list[dict[str, Any]], cycle_id: str) -> bool:
     for r in rows:
         if r.get("cycle_id") == cycle_id:

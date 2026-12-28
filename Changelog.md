@@ -130,6 +130,29 @@ addressed before release progression.
 
 The application remains at version 1.2.0-dev.
 
+#### Redundant state-model cleanup — Repair 02A
+
+- Removed obsolete participant-level active state.
+- Removed obsolete persisted cycle-level active state.
+- Retained archive state for global participant visibility.
+- Retained derived cycle status as the authoritative
+  cycle-state representation.
+- Retained membership-level active_in_cycle for lifecycle
+  participation state.
+- Removed the unused has_active_cycle function and its
+  obsolete unit test.
+- Removed misleading global activity status from the
+  administrative participant page.
+- Preserved compatibility with existing JSON records
+  containing legacy active fields.
+
+Validation:
+
+- Cycle operations and timeline tests: 11 of 11 passed.
+- Full automated suite: 320 of 322 passed.
+- The two existing demo data generator errors remain.
+- No new regression failures were introduced.
+
 ## [1.1.0-dev] - 2026-04-09
 
 ### Status

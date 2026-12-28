@@ -27,7 +27,6 @@ TEST_CYCLE = Cycle(
     start_day=date(2026, 3, 1),
     end_day=date(2026, 3, 14),
     created_at=datetime(2026, 3, 1, 19, 0, tzinfo=BERLIN),
-    active=True,
 )
 
 

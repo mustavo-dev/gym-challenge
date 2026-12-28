@@ -26,6 +26,7 @@ def load_memberships(rows: list[dict[str, Any]]) -> list[Membership]:
 
 def load_cycles(rows: list[dict[str, Any]]) -> list[Cycle]:
     out: list[Cycle] = []
+
     for r in rows:
         out.append(
             Cycle(
@@ -34,9 +35,9 @@ def load_cycles(rows: list[dict[str, Any]]) -> list[Cycle]:
                 start_day=date.fromisoformat(r["start_day"]),
                 end_day=date.fromisoformat(r["end_day"]),
                 created_at=datetime.fromisoformat(r["created_at"]),
-                active=bool(r.get("active", True)),
             )
         )
+
     return out
 
 def load_submissions(rows: list[dict[str, Any]]) -> list[Submission]:

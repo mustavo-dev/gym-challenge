@@ -33,12 +33,17 @@ participant_id
 first_name
 last_name
 created_at
-active
 archived
 Notes
 participant_id is the stable identity used across memberships, submissions, corrections, and events
 archived controls whether the participant is excluded from normal operational views
 archived participants may still exist in historical records and system restore flows
+- Participant-level visibility is controlled by archived.
+- Participant identity and cycle membership activity are
+  separate concepts.
+- The former participant-level active field has been retired.
+- Cycle-specific activity is represented by membership
+  lifecycle state.
 
 Cycle Model
 
@@ -50,11 +55,16 @@ name
 start_day
 end_day
 created_at
-active
 Notes
 cycles define the valid score-day range for challenge scoring
 cycles must not overlap
 cycle identity is used by memberships, submissions, corrections, and reporting
+- Cycle status is derived from cycle dates, configured gym
+  timezone, and scoring-window boundaries.
+- Derived cycle status is planned, active, or closed.
+- The former persisted cycle-level active field has been retired.
+- Existing runtime records containing the legacy field remain
+  readable, but the field is no longer authoritative.
 
 Membership Model
 

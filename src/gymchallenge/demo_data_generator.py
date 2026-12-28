@@ -46,7 +46,6 @@ def generate_demo_participants(count: int, seed: int) -> list[dict]:
                 "first_name": first,
                 "last_name": last,
                 "created_at": datetime(2026, 1, 1, 12, 0, 0, tzinfo=RUNTIME_TZ).isoformat(),
-                "active": True,
             }
         )
 

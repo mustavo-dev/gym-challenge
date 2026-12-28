@@ -79,7 +79,6 @@ def cmd_participant_add(args: argparse.Namespace) -> int:
         "first_name": first,
         "last_name": last,
         "created_at": datetime.now(RUNTIME_TZ).isoformat(),
-        "active": True,
     }
 
     append_row(path, row)
@@ -281,7 +280,6 @@ def cmd_cycle_create(args: argparse.Namespace) -> int:
         start_day=start_day,
         end_day=end_day,
         created_at=datetime.now(RUNTIME_TZ),
-        active=True,  # legacy field retained for now
     )
 
     existing_cycles = load_cycles(rows)
@@ -298,7 +296,6 @@ def cmd_cycle_create(args: argparse.Namespace) -> int:
         "start_day": start_day.isoformat(),
         "end_day": end_day.isoformat(),
         "created_at": datetime.now(RUNTIME_TZ).isoformat(),
-        "active": True,
     }
 
     append_row(path, row)

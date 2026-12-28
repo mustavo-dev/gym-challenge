@@ -23,7 +23,6 @@ TEST_CYCLE = Cycle(
      start_day=date(2026, 3, 1),
      end_day=date(2026, 3, 31),
      created_at=datetime(2026, 3, 1, 19, 00, tzinfo=BERLIN),
-     active=True,
 )
 
 class ReportServiceTests(unittest.TestCase):
@@ -799,7 +798,6 @@ class ReportServiceTests(unittest.TestCase):
             "start_day": TEST_CYCLE.start_day.isoformat(),
             "end_day": TEST_CYCLE.end_day.isoformat(),
             "created_at": TEST_CYCLE.created_at.isoformat(),
-            "active": TEST_CYCLE.active,
         }
 
         def load_report_rows(path):

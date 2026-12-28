@@ -21,7 +21,6 @@ class TestCycleTimeline(unittest.TestCase):
             start_day=date.fromisoformat(start_day),
             end_day=date.fromisoformat(end_day),
             created_at=datetime.fromisoformat("2026-03-08T17:00:00+01:00"),
-            active=True,  # legacy field still present for now
         )
 
     def test_cycle_window_start(self):

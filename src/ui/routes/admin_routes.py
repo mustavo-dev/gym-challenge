@@ -88,7 +88,6 @@ def participants_page():
             "first_name": first,
             "last_name": last,
             "created_at": datetime.now(ui_tz).isoformat(),
-            "active": True,
             "archived": False,
         }
 
@@ -327,7 +326,6 @@ def cycles_page():
             start_day=date.fromisoformat(start_day),
             end_day=date.fromisoformat(end_day),
             created_at=datetime.now(ui_tz),
-            active=True,
         )
 
         if cycle_overlaps_existing(new_cycle, existing_cycles, ui_tz):
@@ -340,7 +338,6 @@ def cycles_page():
             "start_day": new_cycle.start_day.isoformat(),
             "end_day": new_cycle.end_day.isoformat(),
             "created_at": new_cycle.created_at.isoformat(),
-            "active": new_cycle.active,
         }
         append_row(data_path("cycles.json"), row)
 

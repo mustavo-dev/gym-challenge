@@ -18,7 +18,6 @@ TEST_CYCLE = Cycle(
     start_day=date(2026, 3, 1),
     end_day=date(2026, 3, 7),
     created_at=datetime(2026, 3, 1, 19, 00, tzinfo=BERLIN),
-    active=True,
 )
 
 TEST_MEMBERSHIP = Membership(
@@ -539,7 +538,6 @@ class SubmissionOpsTests(unittest.TestCase):
             start_day=date(2026, 10, 24),
             end_day=date(2026, 10, 26),
             created_at=datetime(2026, 10, 24, 19, 00, tzinfo=BERLIN),
-            active=True,
         )
 
         dst_membership = Membership(
@@ -589,7 +587,6 @@ class SubmissionOpsTests(unittest.TestCase):
             start_day=date(2026, 10, 24),
             end_day=date(2026, 10, 26),
             created_at=datetime(2026, 10, 24, 19, 00, tzinfo=BERLIN),
-            active=True,
         )
 
         dst_membership = Membership(

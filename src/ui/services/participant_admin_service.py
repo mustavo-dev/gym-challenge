@@ -27,7 +27,6 @@ def get_participants_for_list() -> list[dict[str, Any]]:
             {
                 "participant_id": participant_id,
                 "display_name": display_name_map.get(participant_id, participant_id),
-                "status_label": "Active" if bool(row.get("active", True)) else "Inactive",
                 "created_display": created_display,
             }
         )

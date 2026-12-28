@@ -11,7 +11,6 @@ class Participant:
     first_name: str
     last_name: str
     created_at: datetime
-    active: bool = True
 
     @property
     def display_name(self) -> str:
@@ -26,7 +25,6 @@ class Cycle:
     start_day: date
     end_day: date
     created_at: datetime
-    active: bool = True
 
 
 @dataclass(frozen=True)

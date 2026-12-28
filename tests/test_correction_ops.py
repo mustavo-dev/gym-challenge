@@ -15,7 +15,6 @@ TEST_CYCLE = Cycle(
     start_day=date(2026, 3, 10),
     end_day=date(2026, 3, 30),
     created_at=datetime(2026, 3, 10, 19, 00, tzinfo=BERLIN),
-    active=True,
 )
 
 TEST_MEMBERSHIP = Membership(
