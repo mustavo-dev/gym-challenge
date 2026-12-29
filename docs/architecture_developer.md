@@ -1,6 +1,13 @@
 # Gym Challenge — Developer Architecture
 
-This document describes the internal structure of the project for developers.
+This document describes the internal implementation architecture
+of gym-challenge for developers.
+
+The [System Architecture Overview](architecture_overview.md)
+provides the high-level application structure.
+
+The [UI Architecture](ui-architecture.md) document provides
+Flask-specific implementation and presentation responsibilities.
 
 ## Architectural Principles
 
@@ -57,10 +64,12 @@ Business rules must not be independently duplicated across CLI and UI entry poin
                     v
           APPLICATION SERVICES
 
-          submission_service.py
-          correction_service.py
-          lifecycle_service.py
-          report_service.py
+            cycle_service.py
+            membership_service.py
+            submission_service.py
+            correction_service.py
+            lifecycle_service.py
+            report_service.py
                     |
           +---------+---------+
           |                   |

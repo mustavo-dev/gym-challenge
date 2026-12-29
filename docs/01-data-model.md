@@ -314,25 +314,42 @@ System event records represent important system-level actions.
 
 ## Derived Display/View Models
 
-The UI also produces derived display rows that are not stored directly as raw JSON records.
+The UI produces presentation-oriented records from stored runtime
+data and derived domain values.
 
-Examples include:
+These records are not additional persistent data models.
 
-- Admin submissions list rows
-- Corrections history rows
-- Membership display rows
-- Cycle display rows
-- Report export rows
+| View model | Owning UI service |
+|---|---|
+| Administrative submission rows | `submission_ui_service.py` |
+| Administrative correction rows | `correction_ui_service.py` |
+| Administrative history rows | `history_ui_service.py` |
+| Membership display rows | `membership_ui_service.py` |
+| Cycle display rows | `cycle_ui_service.py` |
+| Participant submission context | `submit_ui_service.py` |
 
-These view models may include derived fields such as:
+Derived fields may include:
 
-- `display_name`
-- Formatted timestamps
-- `score_day`
-- Visibility flags such as archived inclusion/exclusion
-- Sort keys such as raw timestamp fields
+- Participant display names.
+- Human-readable timestamps.
+- Raw timestamps used for chronological sorting.
+- Derived score days.
+- Derived cycle status.
+- Membership status labels and lifecycle metadata.
+- Operational participant and cycle selection choices.
 
-These derived fields belong in services/view shaping, not in the raw persistent storage model unless explicitly promoted later.
+UI services own presentation shaping, filtering, and display ordering.
+
+Backend services and domain modules remain authoritative for
+validation, scoring, membership lifecycle behavior, cycle authority,
+and persistence.
+
+Report calculations and CSV generation are owned by the shared
+`report_service.py` rather than individual UI services.
+
+Derived presentation fields must not be written into persistent
+runtime records unless explicitly introduced through a documented
+data-model change.
 
 ## Identity and Configuration Boundary
 
@@ -380,7 +397,7 @@ A participant may have system events such as archive/restore history.
 
 ## Runtime Behavior Implications
 
-The repaired build now depends on this data model being interpreted with:
+Correct runtime behavior depends on interpreting this data model with:
 
 - Configured gym timezone
 - config-driven admin identity
@@ -392,4 +409,4 @@ The repaired build now depends on this data model being interpreted with:
 - Correction precedence over base scoring
 - elapsed-day-only active-cycle reporting
 
-This means the JSON files alone are not the whole story. Correct behavior also depends on the current repaired domain logic and config layer.
+The JSON files alone do not define runtime behavior. Correct interpretation also depends on the authoritative domain logic, shared application services, and runtime configuration.

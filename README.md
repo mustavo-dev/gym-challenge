@@ -2,11 +2,27 @@
 
 **Current Version:** `1.2.0-dev`
 
-**Current Status:** Post-v1.2 acceptance trial repair phase. Shared lifecycle repair implemented and functionally verified. Remaining local repairs and acceptance validation are required before release.
+**Current Status:** Local repair and pre-acceptance validation phase. Seven repair groups have been implemented and functionally verified. Sustained local acceptance testing and hosted deployment preparation remain required before production release.
 
 `gym-challenge` is a Python CLI and Flask UI application for managing recurring fitness challenges. It handles participants, cycle membership, daily score submissions, missed-day penalties, inactive and reactivation behavior, admin corrections, leaderboard reporting, and system history.
 
 The project began as a way to replace a manual tracking process with a tool built around the actual rules and workflow of the challenge. Development has included multiple week-long acceptance trials used to compare program behavior against expected real-world outcomes, identify defects, and refine requirements before release.
+
+## User Roles and Interfaces
+
+- **Participants:** Submit daily challenge scores through the
+  participant-facing Flask UI.
+- **Administrators:** Manage participants, cycles, memberships,
+  corrections, leaderboard reports, archival state, and
+  administrative history through the Flask UI.
+- **Developer/Owner:** Uses the CLI, automated tests, diagnostics,
+  maintenance commands, and isolated demonstration utilities.
+
+Normal customer operation is intended to be UI-first.
+
+These operational roles describe intended application usage.
+Production authentication and server-side authorization remain
+required before hosted deployment.
 
 ## Current Capabilities
 
@@ -26,51 +42,49 @@ The system currently includes:
 
 ## Current Development State
 
-Version `1.2.0-dev` remains in active development following the seven-day acceptance trial that exposed scoring and membership lifecycle inconsistencies.
+Version `1.2.0-dev` remains in active development following the
+seven-day acceptance trial that exposed scoring and membership
+lifecycle inconsistencies.
 
-The shared membership lifecycle repair has now been implemented across the backend, CLI, Flask UI, and reporting services.
+Completed repair groups include:
 
-Completed repair work includes:
+1. Shared membership lifecycle reconciliation.
+2. Archive-aware scoring and membership lifecycle integrity.
+3. Isolated deterministic demo data generation.
+4. Developer-only dataset reset and administrative state integrity.
+5. Historical correction precedence.
+6. Cycle state and operational boundaries.
+7. Chronological administrative display integrity.
 
-- Historical membership eligibility enforcement.
-- Shared submission validation and persistence.
-- Shared administrative correction validation and persistence.
-- Chronological lifecycle transition reconstruction.
-- Multiple inactivity and reactivation periods per cycle.
-- Idempotent automatic membership event persistence.
-- Reconciliation of stale derived membership state.
-- Consistent UI and CLI lifecycle behavior.
-- Correct historical leaderboard scoring.
+On December 28, 2026, accelerated integrated functional verification
+passed against commit `3a25f32`.
 
-On December 28, 2026, accelerated integrated functional verification passed against commit `3a25f32`.
+The verification exercised a 14-score-day cycle using real JSON
+persistence, Flask request handling, CLI command execution, and
+controlled evaluation timestamps.
 
-The verification exercised a 14-score-day cycle using real JSON persistence, Flask request handling, CLI command execution, and controlled evaluation timestamps.
+All 11 functional checkpoints passed, including repeated inactivity
+and reactivation transitions and identical UI and CLI leaderboard results.
 
-All 11 functional checkpoints passed, including two inactivity transitions, two reactivation transitions, and identical UI and CLI leaderboard results.
+Subsequent repairs received additional automated regression coverage
+and isolated functional verification.
 
-This verification does not replace sustained real-time acceptance testing.
+As of December 29, 2026, the full automated regression suite passes
+all 464 tests with no outstanding automated test failures.
 
 Current priorities are:
 
-1. Complete remaining local defect repairs.
-2. Resolve outstanding automated test failures.
-3. Review documentation and implementation alignment.
-4. Complete local smoke testing and pre-trial review.
-5. Conduct the next 14-score-day local acceptance trial.
-6. Complete required pre-hosted work.
-7. Prepare for hosted deployment and multi-device validation.
+1. Complete remaining pre-acceptance investigations.
+2. Review outstanding dependency security findings.
+3. Complete local smoke testing and pre-trial review.
+4. Conduct the next 14-score-day local acceptance trial.
+5. Complete required pre-hosted work.
+6. Prepare for hosted deployment and multi-device validation.
+
+Accelerated functional verification does not replace sustained
+real-time acceptance testing.
 
 The project is not yet ready for production release.
-
-The demo data generator has been repaired and isolated from normal
-runtime storage. It remains a developer-only utility for deterministic
-testing and controlled product demonstrations.
-
-As of December 29, 2026, the full automated regression suite passes
-all 462 tests. Integrated functional verification of the repaired
-demo generator also passed all eight checkpoints. Multiple-cycle functional verification has also confirmed isolated historical reporting, active-cycle submissions, advance enrollment, and protection against ambiguous active-cycle authority.
-
-Sustained local acceptance testing remains required.
 
 ## Acceptance Testing
 

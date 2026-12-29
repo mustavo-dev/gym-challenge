@@ -1,6 +1,13 @@
 # Gym Challenge — System Architecture (Overview)
 
-This document describes the high-level architecture of the gym-challenge application.
+This document provides a high-level overview of the gym-challenge
+application for readers who need to understand its overall structure.
+
+Implementation-level details are documented in
+[Developer Architecture](architecture_developer.md).
+
+Flask-specific responsibilities and request flows are documented in
+[UI Architecture](ui-architecture.md).
 
 ## Summary
 
@@ -31,10 +38,12 @@ Business logic must not be independently implemented within individual applicati
                            v
                 Shared Application Services
 
-                  Submission Service
-                  Correction Service
-                  Lifecycle Service
-                  Report Service
+                    Cycle Service
+                    Membership Service
+                    Submission Service
+                    Correction Service
+                    Lifecycle Service
+                    Report Service
                            |
                +-----------+-----------+
                |                       |

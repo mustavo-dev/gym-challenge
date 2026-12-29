@@ -4,6 +4,13 @@ This document describes the architecture used by the Flask UI layer.
 
 The UI is designed to stay thin while the backend logic remains authoritative. Customer-specific identity and runtime environment values are now handled through configuration rather than hardcoded route or template values.
 
+System-wide application architecture is documented in the
+[System Architecture Overview](architecture_overview.md) and
+[Developer Architecture](architecture_developer.md).
+
+This document focuses on Flask routes, UI services, template
+rendering, and integration with authoritative backend services.
+
 ## Architecture Overview
 
 The UI follows a layered design:
@@ -24,14 +31,29 @@ Example request path:
 
 ```text
 GET /admin/submissions
-↓
+          |
+          v
 admin_routes.py
-↓
+  - Read filter and sort request parameters
+          |
+          v
 submission_ui_service.py
-↓
-backend loaders / display shaping
-↓
-template rendering
+  - Load participant and submission JSON records
+  - Convert stored rows into domain objects
+  - Derive score days and display names
+  - Construct administrative display rows
+          |
+          v
+Filter and sort through UI service functions
+          |
+          v
+Return prepared display rows to the Flask route
+          |
+          v
+Render admin/submissions.html
+          |
+          v
+HTTP response
 ```
 
 Example runtime-config path:

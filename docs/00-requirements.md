@@ -377,13 +377,24 @@ python3 run_ui.py
 
 ### Secret Key Behavior
 
-The UI secret key must resolve in this order:
+The Flask UI resolves its secret key using the following precedence:
 
-1. environment variable
-2. instance config
-3. dev fallback
+1. Environment-provided `SECRET_KEY`.
+2. Instance configuration `SECRET_KEY`.
+3. Built-in development fallback.
 
-Hosted deployment should prefer environment-provided secret values.
+The current development fallback is intended exclusively for isolated
+local development and testing.
+
+Production deployment must require an explicitly configured,
+nonblank secret and must prevent the development fallback from being
+used.
+
+Production secret enforcement, authentication, and server-side
+authorization must be implemented and verified before hosted
+customer deployment.
+
+Environment-provided secrets are preferred for hosted operation.
 
 ## Quality and Validation Requirements
 
@@ -394,9 +405,3 @@ Before hosted deployment or client release, the system must pass:
 - The required sustained local QA cycle (14 score days for the next v1.2 acceptance trial)
 
 Meaningful repairs to correctness or runtime behavior must be followed by retesting before release.
-
-## Carry-Forward Requirement
-
-Future reusable client products should be designed config-first from the beginning.
-
-If a project is likely to serve multiple customers, customer-specific identity and environment values must be placed in configuration up front instead of being retrofitted later.

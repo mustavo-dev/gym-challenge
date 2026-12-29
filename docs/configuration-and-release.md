@@ -121,7 +121,22 @@ The UI app resolves `SECRET_KEY` in this order:
 2. `SECRET_KEY` from `instance/config.py`
 3. development fallback inside the app factory
 
-For hosted deployment, use an environment variable whenever possible.
+### Development and Production Boundary
+
+The current app factory includes a predictable development-only
+fallback secret for local development and testing.
+
+This fallback is not suitable for production operation.
+
+Before hosted customer deployment, the application must enforce
+explicit secret configuration and reject missing, blank, or
+development-fallback secret values in production mode.
+
+The current local implementation does not yet enforce a separate
+production startup mode.
+
+Production secret enforcement belongs to the required pre-hosted
+security work.
 
 ## Local Run Commands
 
