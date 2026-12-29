@@ -265,6 +265,17 @@ Validation:
 - Full automated test suite: 464/464 passed.
 - Isolated functional verification: 12/12 passed.
 
+#### Reporting and Audit Metadata Review
+
+- Verified existing leaderboard CSV structure and deterministic ordering.
+- Clarified report acceptance requirements.
+- Documented submission source provenance.
+- Confirmed automatic and administrative actor semantics.
+- Documented participant identifier applicability for system events.
+- Clarified current and deferred administrative history coverage.
+
+No additional implementation changes were required.
+
 ## [1.1.0-dev] — 2026-04-09
 
 ### Status

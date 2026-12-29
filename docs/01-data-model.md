@@ -213,6 +213,22 @@ Submission records represent participant daily score entries.
 - Submission timestamps are used for admin visibility and auditability
 - Score day is derived from timestamp plus configured timezone, not stored directly in the raw submission record
 
+### Submission Source
+
+The `source` field identifies the origin of a submission.
+
+| Source | Meaning |
+|---|---|
+| `ui` | Participant submission through the Flask UI. |
+| `manual` | Submission recorded through the CLI. |
+| `demo` | Submission generated for an isolated demonstration dataset. |
+
+Legacy records without a source field default to `manual` when loaded.
+
+Submission source is provenance metadata. It does not independently
+determine points, membership eligibility, participation, correction
+precedence, or automatic lifecycle behavior.
+
 ## Correction Model
 
 Correction records represent admin overrides for a participant’s score on a specific score day.
@@ -285,9 +301,16 @@ System event records represent important system-level actions.
 
 ### Notes
 
-- System events support operational auditability
-- Actor identity should be configuration-driven
-- Timestamps should follow configured runtime timezone behavior where applicable
+- System events support operational auditability.
+- Participant archive and restore events identify the affected
+  participant through `participant_id`.
+- System-wide dataset reset events use a null `participant_id`.
+- Administrative actions record the configured administrative identity.
+- Creation timestamps identify when events were recorded and must
+  be timezone-aware.
+- Historical system events remain preserved during normal operation.
+- Developer dataset reset replaces runtime history with a reset event
+  after preserving the original dataset in a recoverable backup.
 
 ## Derived Display/View Models
 

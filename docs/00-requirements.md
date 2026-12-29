@@ -294,13 +294,31 @@ The system must allow leaderboard report export for a selected cycle.
 
 Leaderboard report generation must:
 
-- Export rank, participant ID, display name, and total points.
+- Export a CSV containing the following columns in order:
+  - Rank
+  - Participant ID
+  - Display Name
+  - Total Points
+- Sort participants by total points in descending order.
+- Resolve tied totals by participant ID in ascending order.
+- Assign sequential ranking numbers beginning at one.
 - Exclude archived participants from normal export paths.
+- Exclude inactive memberships by default unless their inclusion
+  is explicitly requested.
 - Support configured runtime timezone behavior.
-- Include completed score days and valid participation during the current open score day without applying premature missed-day penalties.
-- Support inactive inclusion behavior where explicitly requested.
+- Include completed score days and valid participation during
+  the current open score day without applying premature
+  missed-day penalties.
+- Respect historical membership eligibility, inactivity,
+  reactivation, archival exemptions, and applicable corrections.
+- Produce equivalent leaderboard calculations and CSV output
+  through the CLI and UI for equivalent report inputs and
+  evaluation timestamps.
 
-Report output must align with operator expectations and remain readable.
+Historical cycles must remain reportable without including scores
+or membership events belonging to other cycles.
+
+Planned cycles must not produce leaderboard reports.
 
 ## System / History Requirements
 
@@ -311,12 +329,33 @@ The system must support system-level maintenance actions including:
 - Dataset reset must not be accessible through customer-facing
   administrative interfaces or included in customer production
   distributions.
-- Participant archive
-- Participant restore
+- Participant archive.
+- Participant restore.
 
-The system must record important system/runtime actions with actor/admin identity.
+The system must persist historical records for:
 
-The system must provide history visibility for important admin/runtime events.
+- Administrative score corrections.
+- Participant archival and restoration.
+- Developer dataset reset.
+- Automatic membership inactivity.
+- Submission-based automatic membership reactivation.
+- Manual membership inactivity and reactivation.
+
+Automatic membership lifecycle events must record the system actor.
+
+Administrative actions must record the configured administrative
+identity.
+
+Participant-specific events must identify the affected participant.
+System-wide dataset reset events must use a null participant identifier.
+
+Administrative history currently provides correction and system-event
+visibility with chronological ordering and supported filtering.
+
+Expanded administrative visibility of membership lifecycle events
+remains a deferred feature. The underlying membership event records
+must nevertheless be persisted and preserved for historical
+reconstruction and future administrative review.
 
 ## Runtime Requirements
 

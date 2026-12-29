@@ -566,3 +566,37 @@ created within the same minute.
 - Expanded regression suite: 77/77 passed.
 - Full automated test suite: 464/464 passed.
 - Isolated functional verification: 12/12 passed.
+
+## 2026-12-29 — Reporting and Audit Metadata Contracts
+
+### Decision
+
+Retain the existing four-column leaderboard CSV contract with
+deterministic ranking and participant identifier tie-breaking.
+
+Submission source remains provenance metadata rather than a
+scoring or eligibility rule.
+
+Automatic lifecycle events use the system actor. Administrative
+actions use the configured administrative identity.
+
+Participant-specific system events identify their participant.
+System-wide dataset reset events use a null participant identifier.
+
+### Rationale
+
+Report output and audit metadata must have explicit and testable
+contracts without introducing unnecessary additional behavior.
+
+The underlying historical event records must remain available
+independently of current administrative presentation limitations.
+
+### Validation
+
+Reviewed the current leaderboard calculation, CSV rendering,
+submission source assignment, membership event persistence,
+and system event implementation.
+
+No additional code repair was required.
+
+Expanded membership lifecycle history visibility remains deferred.
