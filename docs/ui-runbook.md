@@ -169,6 +169,44 @@ a participated day or prevent automatic inactivity.
 
 Corrections must not be used to award bonus points or extra credit.
 
+## Cycle Creation and Membership Enrollment
+
+### Creating a Cycle
+
+The administrative cycle creation form defaults to the current
+year in the configured gym timezone.
+
+A new cycle cannot begin before the current local calendar date.
+
+Selecting a different year constrains the available start dates
+to that calendar year. The end date may extend into a subsequent year,
+but cannot precede the selected start date.
+
+When the calendar year changes, the minimum creation year and
+earliest start date update when the page is loaded.
+
+The backend rejects invalid dates, outdated creation years,
+duplicate cycle identifiers, and overlapping cycle windows.
+
+### Enrolling Participants
+
+Administrators may enroll participants in planned or active cycles.
+
+Advance enrollment does not initiate scoring or missed-day penalties
+before the cycle's scoring period begins.
+
+Closed cycles remain accessible through membership filters and
+historical reports but cannot accept new memberships.
+
+### Cycle Integrity Errors
+
+If multiple cycles are simultaneously active, participant
+submissions become temporarily unavailable.
+
+The administrator must review the stored cycle records and
+resolve the overlapping windows before resuming the affected
+operational workflows.
+
 ## Membership Lifecycle Behavior
 
 The application automatically reconciles membership lifecycle state through applicable participant access, successful submissions, administrative membership views, and report generation.

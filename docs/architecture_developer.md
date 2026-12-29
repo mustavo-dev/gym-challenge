@@ -143,6 +143,57 @@ Correction validation occurs before correction storage access, ID generation, or
 
 `daily_points_in_range()` enforces the inclusive daily points range of -3 through 5 for both submissions and corrections.
 
+## Shared Cycle and Membership Services
+
+Cycle creation and membership enrollment use shared backend
+services independently of the calling interface.
+
+### Cycle Creation Service
+
+`src/gymchallenge/cycle_service.py`
+
+Responsibilities include:
+
+- Configured-timezone creation limits.
+- Dynamic minimum creation year and start date.
+- Season and cycle identifier validation.
+- Date-range and calendar-year validation.
+- Duplicate identifier rejection.
+- Cycle window overlap prevention.
+- Validated cycle persistence.
+
+### Membership Enrollment Service
+
+`src/gymchallenge/membership_service.py`
+
+Responsibilities include:
+
+- Cycle and participant existence validation.
+- Planned and active cycle enrollment.
+- Closed-cycle enrollment rejection.
+- Archived participant rejection.
+- Relevant archival and cycle integrity validation.
+- Duplicate membership prevention.
+- Validated membership persistence.
+
+### Active-Cycle Authority
+
+`select_active_cycle()` in `cycle_timeline.py` provides shared
+active-cycle selection.
+
+Zero active cycles represent a valid operational state.
+
+Multiple simultaneously active cycles raise `CycleIntegrityError`.
+
+Participant submissions and administrative lifecycle reconciliation
+must not silently select between conflicting active cycles.
+
+Historical inspection of stored cycle records remains available
+for administrative diagnosis.
+
+CLI submission timestamps are independently validated against
+the authoritative current runtime timestamp before storage access.
+
 ## Shared Lifecycle Service
 
 Membership lifecycle processing is centralized in:

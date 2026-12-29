@@ -12,6 +12,22 @@
 - A cycle cannot be created if its active window overlaps an existing cycle's active window
 - Only one cycle may be active at a time
 
+New cycle creation uses the shared backend cycle creation service.
+
+Additional creation requirements:
+
+- The start day must be on or after today's date in the configured
+  gym timezone.
+- The minimum creation year advances automatically on January 1.
+- The supported maximum cycle year is 2099.
+- The designated year must match the start day's year.
+- The end day must be on or after the start day.
+- Cycles may extend across calendar-year boundaries.
+- Duplicate cycle identifiers and overlapping cycle windows
+  are rejected.
+
+These restrictions do not remove or modify existing historical cycles.
+
 ### `cycle show`
 
 Displays detailed information about a specific cycle.
@@ -65,6 +81,17 @@ python3 -m src.main membership add \
 Both arguments are required.
 
 Membership eligibility is established using the recorded join timestamp and configured scoring-window rules.
+
+Membership enrollment uses the shared backend membership service.
+
+Enrollment is permitted for planned and active cycles only.
+
+Requests are rejected when the specified cycle or participant
+does not exist, the cycle is closed, the participant is archived,
+or relevant dataset integrity validation fails.
+
+Repeating an otherwise valid enrollment command for an existing
+membership does not create another membership record.
 
 ### Membership State Changes
 
@@ -130,6 +157,19 @@ The CLI and Flask UI use shared submission validation and persistence.
 Successful CLI submissions trigger lifecycle reconciliation using the current evaluation timestamp.
 
 A valid submission from an eligible inactive member can produce automatic reactivation.
+
+Explicit submission timestamps must be timezone-aware and must
+not represent a future instant.
+
+Historical submissions remain permitted when their timestamps
+satisfy the original cycle window, scoring window, membership
+eligibility, archival, and duplicate-submission requirements.
+
+Future submission timestamps are rejected before runtime storage
+is accessed.
+
+Submission validation must reject ambiguous active-cycle authority
+at the supplied submission timestamp.
 
 ## `system`
 

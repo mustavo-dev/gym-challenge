@@ -6,14 +6,19 @@ from typing import Any
 
 SEASONS = {"spring", "summer", "fall", "winter"}
 
+MIN_CYCLE_YEAR = 2000
+MAX_CYCLE_YEAR = 2099
+
 
 def build_cycle_id(season: str, year: int) -> str:
     season_n = season.strip().lower()
     if season_n not in SEASONS:
         raise ValueError("season must be one of: spring, summer, fall, winter")
 
-    if year < 2000 or year > 2099:
-        raise ValueError("year must be between 2000 and 2099")
+    if not MIN_CYCLE_YEAR <= year <= MAX_CYCLE_YEAR:
+        raise ValueError(
+            f"year must be between {MIN_CYCLE_YEAR} and {MAX_CYCLE_YEAR}"
+        )
 
     return f"{season_n}{year % 100:02d}"
 

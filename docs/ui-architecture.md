@@ -194,6 +194,30 @@ The post-alpha repair cycle introduced important UI/runtime changes:
 - Reconstructed lifecycle history in leaderboard computation
 - Historical membership eligibility enforced during submissions
 
+## Cycle Creation and Membership Enrollment
+
+Administrative cycle creation and membership enrollment delegate
+validation and persistence to their respective shared backend services.
+
+The cycle creation form receives its minimum year and earliest
+start date from the configured gym timezone.
+
+Client-side JavaScript synchronizes the selected cycle year,
+start date, and end date. Backend validation remains authoritative.
+
+The administrative membership page maintains separate cycle
+collections for:
+
+- Historical and operational membership filtering.
+- New membership enrollment.
+
+All retained cycles remain available through membership filters.
+Only planned and active cycles appear in the enrollment dropdown.
+
+Participant submission context uses shared active-cycle selection.
+Ambiguous active-cycle authority disables submissions and produces
+an administrative integrity error without persisting affected records.
+
 ## Membership Lifecycle Integration
 
 The Flask UI delegates lifecycle processing to:

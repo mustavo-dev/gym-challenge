@@ -87,6 +87,28 @@ Cycle records represent a challenge instance over a fixed date range.
 - The former persisted cycle-level `active` field has been retired.
 - Existing runtime records containing the legacy field remain readable, but the field is no longer authoritative.
 
+### Cycle Status and Authority
+
+Cycle status is derived from the configured gym timezone,
+the cycle's start and end dates, and the evaluation timestamp.
+
+The supported derived states are:
+
+| Status | Meaning |
+|---|---|
+| Planned | The cycle's opening timestamp has not been reached. |
+| Active | The evaluation timestamp falls within the cycle's active window. |
+| Closed | The cycle's final scoring window has closed. |
+
+Multiple planned and historical cycles may coexist, but only one
+cycle may be active at a given instant.
+
+The backend must reject ambiguous active-cycle selection rather
+than selecting a cycle based on storage order.
+
+Cycle creation date and year restrictions apply only to newly
+created cycles. Historical cycle records remain preserved.
+
 ## Membership Model
 
 Membership records define whether a participant belongs to a specific cycle and what their current membership state is.
@@ -117,6 +139,22 @@ Membership records define whether a participant belongs to a specific cycle and 
 - Membership state is reconciled from valid participation history and applicable administrative membership events.
 - Stale automatically derived membership state can be repaired through lifecycle reconciliation.
 - Manual inactivity must have a corresponding historical membership event.
+
+### Enrollment and Cycle Status
+
+A membership may be created before its associated cycle begins.
+
+The membership's `joined_at` value records the actual enrollment
+timestamp rather than an artificial timestamp representing the
+cycle opening.
+
+The `active_in_cycle` field represents membership lifecycle state,
+not the derived operational status of the associated cycle.
+
+Scoring accountability and automatic lifecycle evaluation remain
+bounded by the cycle's scoring period and membership eligibility.
+
+New memberships cannot be created for closed cycles.
 
 ## Membership Event Model
 

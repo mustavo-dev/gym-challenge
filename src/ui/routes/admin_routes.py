@@ -7,40 +7,60 @@ from flask import Blueprint, Response, flash, redirect, render_template, request
 from src.gymchallenge.archive_timeline import ArchiveIntegrityError, validate_archive_consistency
 from src.gymchallenge.correction_ops import CorrectionValidationError
 from src.gymchallenge.correction_service import record_correction
-from src.gymchallenge.cycle_ops import build_cycle_id, build_cycle_name, has_cycle_id
-from src.gymchallenge.cycle_timeline import cycle_overlaps_existing, cycle_status
 from src.gymchallenge.data_paths import data_path
 from src.gymchallenge.id_ops import new_system_event_id
 from src.gymchallenge.lifecycle_service import reconcile_cycle_lifecycle
 from src.gymchallenge.loaders import load_memberships, load_cycles, load_system_events
-from src.gymchallenge.membership_store import find_membership_index
-from src.gymchallenge.models import Cycle
 from src.gymchallenge.participant_ops import generate_participant_id
+from src.gymchallenge.report_service import generate_cycle_report, render_report_csv
+from src.gymchallenge.storage_json import load_list, save_list
+from src.gymchallenge.storage_ops import append_row
 from src.gymchallenge.participant_store import (
     find_participant_index,
     archive_participant_row,
     restore_participant_row,
 )
-from src.gymchallenge.report_service import generate_cycle_report, render_report_csv
-from src.gymchallenge.storage_json import load_list, save_list
-from src.gymchallenge.storage_ops import append_row
+from src.gymchallenge.cycle_timeline import (
+    CycleIntegrityError,
+    cycle_status,
+    select_active_cycle,
+)
+from src.gymchallenge.cycle_service import (
+    CycleCreationError,
+    get_cycle_creation_limits,
+    record_cycle,
+)
 
 from src.ui.config import get_ui_timezone, get_admin_actor_name
 from src.ui.services.correction_ui_service import get_corrections_for_list
 from src.ui.services.cycle_ui_service import get_cycles_for_list, find_cycle_id_for_score_day
 from src.ui.services.history_ui_service import get_history_for_list, filter_and_sort_history_for_view
 from src.ui.services.membership_ui_service import get_memberships_for_list, filter_memberships_for_view
+from src.ui.services.submission_ui_service import get_submissions_for_list, filter_and_sort_submissions_for_view
 from src.ui.services.participant_admin_service import (
     get_participants_for_list,
     get_participant_choices,
     filter_participants_for_view,
     get_all_participant_choices_for_system,
 )
-from src.ui.services.submission_ui_service import get_submissions_for_list, filter_and_sort_submissions_for_view
+from src.gymchallenge.membership_service import (
+    MembershipEnrollmentError,
+    record_membership,
+)
 
 def _reconcile_started_cycles(as_of, tz) -> None:
     """Reconcile active and closed cycles before administrative access."""
-    cycles = load_cycles(load_list(data_path("cycles.json")))
+    cycles = load_cycles(
+        load_list(data_path("cycles.json"))
+    )
+
+    # Reject ambiguous active-cycle authority before writing
+    # any membership lifecycle changes.
+    select_active_cycle(
+        cycles=cycles,
+        now=as_of,
+        tz=tz,
+    )
 
     for cycle in cycles:
         if cycle_status(cycle, as_of, tz) == "planned":
@@ -58,7 +78,9 @@ admin_bp = Blueprint(
 )
 
 @admin_bp.errorhandler(ArchiveIntegrityError)
-def handle_archive_integrity_error(exc):
+@admin_bp.errorhandler(CycleIntegrityError)
+def handle_data_integrity_error(exc):
+    """Report dataset integrity problems to the administrator."""
     flash(str(exc), "error")
     return redirect(url_for("admin.system_page"))
 
@@ -121,57 +143,56 @@ def participants_page():
 
 @admin_bp.route("/admin/memberships", methods=["GET", "POST"])
 def memberships_page():
+    """Render and process administrative cycle memberships."""
+
+    ui_tz = get_ui_timezone()
+    now = datetime.now(ui_tz)
+
     if request.method == "POST":
         cycle_id = request.form.get("cycle_id", "").strip()
         participant_id = request.form.get("participant_id", "").strip()
 
-        if not (cycle_id and participant_id):
-            flash("Cycle and participant are required.", "error")
+        try:
+            record_membership(
+                cycle_id=cycle_id,
+                participant_id=participant_id,
+                joined_at=now,
+                tz=ui_tz,
+            )
+
+        except MembershipEnrollmentError as exc:
+            flash(str(exc), "error")
             return redirect(url_for("admin.memberships_page"))
-
-        ui_tz = get_ui_timezone()
-
-        path = data_path("memberships.json")
-        rows = load_list(path)
-
-        existing_index = find_membership_index(
-            rows,
-            cycle_id=cycle_id,
-            participant_id=participant_id,
-        )
-        if existing_index is not None:
-            flash("Participant is already a member of that cycle.", "error")
-            return redirect(url_for("admin.memberships_page"))
-
-        row = {
-            "cycle_id": cycle_id,
-            "participant_id": participant_id,
-            "active_in_cycle": True,
-            "joined_at": datetime.now(ui_tz).isoformat(),
-            "left_at": None,
-            "inactive_reason": None,
-            "inactive_effective_score_day": None,
-        }
-
-        append_row(path, row)
 
         flash("Member successfully added to cycle.", "success")
         return redirect(url_for("admin.memberships_page"))
 
-    membership_filter = request.args.get("membership_filter", "all").strip()
-
-    ui_tz = get_ui_timezone()
+    membership_filter = request.args.get(
+        "membership_filter",
+        "all",
+    ).strip()
 
     _reconcile_started_cycles(
-        as_of=datetime.now(ui_tz),
+        as_of=now,
         tz=ui_tz,
     )
 
     memberships = get_memberships_for_list()
-    memberships = filter_memberships_for_view(memberships, membership_filter)
+
+    memberships = filter_memberships_for_view(
+        memberships,
+        membership_filter,
+    )
 
     participant_choices = get_participant_choices()
+
     cycle_choices = get_cycles_for_list()
+
+    enrollment_cycle_choices = [
+        cycle
+        for cycle in cycle_choices
+        if cycle["status_label"] in {"Planned", "Active"}
+    ]
 
     return render_template(
         "admin/memberships.html",
@@ -179,6 +200,7 @@ def memberships_page():
         memberships=memberships,
         participant_choices=participant_choices,
         cycle_choices=cycle_choices,
+        enrollment_cycle_choices=enrollment_cycle_choices,
         membership_filter=membership_filter,
     )
 
@@ -306,58 +328,45 @@ def corrections_page():
 
 @admin_bp.route("/admin/cycles", methods=["GET", "POST"])
 def cycles_page():
+    """Render and process administrative cycle creation."""
+
+    ui_tz = get_ui_timezone()
+    now = datetime.now(ui_tz)
+
     if request.method == "POST":
-        season = request.form.get("season", "").strip().lower()
-        year_raw = request.form.get("year", "").strip()
-        start_day = request.form.get("start_day", "").strip()
-        end_day = request.form.get("end_day", "").strip()
+        try:
+            row = record_cycle(
+                season=request.form.get("season", ""),
+                year=request.form.get("year", ""),
+                start_day=request.form.get("start_day", ""),
+                end_day=request.form.get("end_day", ""),
+                created_at=now,
+                tz=ui_tz,
+            )
 
-        if not (season and year_raw and start_day and end_day):
-            flash("All cycle fields are required.", "error")
+        except CycleCreationError as exc:
+            flash(str(exc), "error")
             return redirect(url_for("admin.cycles_page"))
 
-        ui_tz = get_ui_timezone()
-
-        year = int(year_raw)
-        rows = load_list(data_path("cycles.json"))
-        existing_cycles = load_cycles(rows)
-
-        cycle_id = build_cycle_id(season, year)
-        cycle_name = build_cycle_name(season, year)
-
-        if has_cycle_id(rows, cycle_id):
-            flash(f"Cycle already exists: {cycle_id}", "error")
-            return redirect(url_for("admin.cycles_page"))
-
-        new_cycle = Cycle(
-            cycle_id=cycle_id,
-            name=cycle_name,
-            start_day=date.fromisoformat(start_day),
-            end_day=date.fromisoformat(end_day),
-            created_at=datetime.now(ui_tz),
+        flash(
+            f"Created cycle: {row['cycle_id']}",
+            "success",
         )
 
-        if cycle_overlaps_existing(new_cycle, existing_cycles, ui_tz):
-            flash("Cycle window overlaps an existing cycle.", "error")
-            return redirect(url_for("admin.cycles_page"))
-
-        row = {
-            "cycle_id": new_cycle.cycle_id,
-            "name": new_cycle.name,
-            "start_day": new_cycle.start_day.isoformat(),
-            "end_day": new_cycle.end_day.isoformat(),
-            "created_at": new_cycle.created_at.isoformat(),
-        }
-        append_row(data_path("cycles.json"), row)
-
-        flash(f"Created cycle: {new_cycle.cycle_id}", "success")
         return redirect(url_for("admin.cycles_page"))
 
     cycles = get_cycles_for_list()
+
+    creation_limits = get_cycle_creation_limits(
+        now=now,
+        tz=ui_tz,
+    )
+
     return render_template(
         "admin/cycles.html",
         page_title="Cycles",
         cycles=cycles,
+        **creation_limits,
     )
 
 @admin_bp.route("/admin/reports", methods=["GET", "POST"])

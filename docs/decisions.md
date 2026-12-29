@@ -474,3 +474,58 @@ If historical archive and restoration events are both missing, an otherwise cons
 - Participant deletion.
 - Membership removal and deletion.
 - Manual membership inactivity and reactivation controls in the administrative UI.
+
+## 2026-12-29 — Cycle State and Operational Boundaries
+
+### Decision
+
+Retain historical, active, and planned cycles within the same
+runtime dataset.
+
+Cycle status remains derived from calendar dates, the configured
+gym timezone, and the evaluation timestamp.
+
+Only one cycle may possess active-cycle authority at any instant.
+
+Centralize cycle creation and membership enrollment validation
+and persistence in shared backend services.
+
+New cycles cannot begin before the current local calendar date.
+The minimum permitted cycle creation year advances automatically
+on January 1.
+
+Future-dated CLI submissions are prohibited. Valid historical
+submissions remain supported.
+
+### Rationale
+
+Long-term customer operation requires accumulated historical
+cycles and advance preparation of future challenges.
+
+Normal operational workflows must remain isolated from cycles
+that have not started or have already completed.
+
+Shared backend validation prevents discrepancies between
+CLI commands and UI administrative actions.
+
+### Consequences
+
+- Historical cycles remain preserved and accessible.
+- Multiple non-overlapping planned cycles may coexist.
+- Planned-cycle enrollment is permitted.
+- Closed-cycle enrollment is prohibited.
+- Advance enrollment does not initiate premature scoring.
+- Ambiguous active-cycle authority prevents affected operational
+  writes.
+- Cycle creation year and date restrictions follow the configured
+  gym timezone.
+- Future submission timestamps are rejected before storage access.
+
+### Validation
+
+- Added 42 automated regression tests.
+- Final targeted submission regression tests: 22/22 passed.
+- Full automated test suite: 452/452 passed.
+- Multiple-cycle functional verification: 14/14 passed.
+- Historical and active CLI/UI leaderboard agreement verified.
+- Dataset integrity rejection and recovery verified.

@@ -65,3 +65,42 @@ def cycle_overlaps_existing(new_cycle: Cycle, existing_cycles: list[Cycle], tz: 
             return True
 
     return False
+
+class CycleIntegrityError(ValueError):
+    """Stored cycles violate the single-active-cycle requirement."""
+
+
+def select_active_cycle(
+    cycles: list[Cycle],
+    now: datetime,
+    tz: ZoneInfo,
+) -> Cycle | None:
+    """
+    Return the single active cycle at the evaluation timestamp.
+
+    No active cycle is a valid operational state.
+
+    Multiple active cycles represent a dataset integrity error.
+    Cycle storage order must never determine active-cycle authority.
+    """
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("now must be timezone-aware")
+
+    active_cycles = [
+        cycle
+        for cycle in cycles
+        if cycle_status(cycle, now, tz) == "active"
+    ]
+
+    if len(active_cycles) > 1:
+        cycle_ids = ", ".join(
+            sorted(cycle.cycle_id for cycle in active_cycles)
+        )
+
+        raise CycleIntegrityError(
+            f"Multiple active cycles detected: {cycle_ids}. "
+            "Review cycles.json and resolve the overlapping "
+            "cycle windows before continuing normal operations."
+        )
+
+    return active_cycles[0] if active_cycles else None

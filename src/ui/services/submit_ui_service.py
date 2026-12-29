@@ -2,13 +2,14 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from src.gymchallenge.cycle_timeline import cycle_status
+from src.gymchallenge.cycle_timeline import select_active_cycle
 from src.gymchallenge.data_paths import data_path
 from src.gymchallenge.display_names import build_display_name_map
 from src.gymchallenge.loaders import load_cycles, load_memberships
 from src.gymchallenge.storage_json import load_list
 from src.gymchallenge.membership_ops import is_membership_eligible_at
 from src.ui.config import get_ui_timezone
+
 
 def get_submit_page_context(now: datetime | None = None) -> dict:
     """Return active-cycle submit context for the participant submit page."""
@@ -30,23 +31,23 @@ def get_submit_page_context(now: datetime | None = None) -> dict:
     if now is None:
         now = datetime.now(ui_tz)
 
-    active_cycles = [
-        cycle
-        for cycle in cycles
-        if cycle_status(cycle, now, ui_tz) == "active"
-    ]
+    active_cycle = select_active_cycle(
+        cycles=cycles,
+        now=now,
+        tz=ui_tz,
+    )
 
-    if not active_cycles:
+    if active_cycle is None:
         return {
             "active_cycle": None,
             "participant_choices": [],
             "cycles": cycles,
             "memberships": memberships,
             "submit_enabled": False,
-            "submit_message": "No active cycle is currently accepting submissions.",
+            "submit_message": (
+                "No active cycle is currently accepting submissions."
+            ),
         }
-
-    active_cycle = active_cycles[0]
 
     cycle_memberships = [
         membership
@@ -59,24 +60,34 @@ def get_submit_page_context(now: datetime | None = None) -> dict:
 
     for membership in cycle_memberships:
         participant_id = membership.participant_id
+
         if participant_id in seen_ids:
             continue
 
         if archived_map.get(participant_id, False):
             continue
 
-        if not is_membership_eligible_at(membership=membership, timestamp=now):
+        if not is_membership_eligible_at(
+            membership=membership,
+            timestamp=now,
+        ):
             continue
 
         participant_choices.append(
             {
                 "participant_id": participant_id,
-                "display_name": display_name_map.get(participant_id, participant_id),
+                "display_name": display_name_map.get(
+                    participant_id,
+                    participant_id,
+                ),
             }
         )
+
         seen_ids.add(participant_id)
 
-    participant_choices.sort(key=lambda row: row["display_name"].lower())
+    participant_choices.sort(
+        key=lambda row: row["display_name"].lower()
+    )
 
     return {
         "active_cycle": active_cycle,

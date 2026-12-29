@@ -2,6 +2,7 @@
 from flask import Blueprint, current_app, render_template, request, redirect, url_for, flash
 
 from src.gymchallenge.archive_timeline import ArchiveIntegrityError
+from src.gymchallenge.cycle_timeline import CycleIntegrityError
 from src.gymchallenge.lifecycle_service import reconcile_cycle_lifecycle
 from src.ui.config import get_ui_timezone
 from src.ui.services.submit_ui_service import get_submit_page_context
@@ -20,7 +21,9 @@ participant_bp = Blueprint(
 )
 
 @participant_bp.errorhandler(ArchiveIntegrityError)
-def handle_archive_integrity_error(exc):
+@participant_bp.errorhandler(CycleIntegrityError)
+def handle_submission_integrity_error(exc):
+    """Prevent submissions when stored data fails integrity validation."""
     current_app.logger.error("%s", exc)
 
     return render_template(

@@ -97,6 +97,23 @@ Cycle IDs and names must be generated consistently. Cycle status is derived from
 
 The system must reject overlapping cycle windows.
 
+### Cycle Creation and Operational Boundaries
+
+- Cycle creation must use the configured gym timezone.
+- A new cycle cannot begin before the current local calendar date.
+- The minimum permitted creation year is the current local calendar year.
+- The designated cycle year must match the start day's year.
+- A cycle may extend into a subsequent calendar year.
+- Multiple non-overlapping future cycles may coexist.
+- No more than one cycle may be active at any instant.
+- Ambiguous active-cycle authority must prevent normal submissions
+  and affected lifecycle processing.
+- Completed cycles must remain available for historical reporting
+  and administrative review.
+- Historical submissions may be recorded through the CLI when
+  otherwise eligible.
+- Future-dated submissions must be rejected before persistence.
+
 ## Membership Requirements
 
 The system must allow an admin to add participants to a cycle.
@@ -119,6 +136,19 @@ Membership timeline behavior must support:
 - Inactive state
 - Reactivated state
 - Left state
+
+### Membership Enrollment Requirements
+
+- Participants may be enrolled in planned or active cycles.
+- New enrollment in a closed cycle must be rejected.
+- Enrollment requires an existing cycle and an existing,
+  non-archived participant.
+- Duplicate memberships must not be persisted.
+- Advance enrollment must preserve the actual enrollment timestamp.
+- Membership in a planned cycle must not initiate missed-day
+  penalties or automatic membership lifecycle transitions.
+- CLI and UI enrollment must use the same backend validation
+  and persistence service.
 
 ## Submission Requirements
 

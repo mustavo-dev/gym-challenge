@@ -60,7 +60,7 @@
     <label for="cycle_id">Cycle</label><br>
     <select id="cycle_id" name="cycle_id">
       <option value="">Select a cycle</option>
-      {% for cycle in cycle_choices %}
+      {% for cycle in enrollment_cycle_choices %}
         <option value="{{ cycle.cycle_id }}">
           {{ cycle.name }} ({{ cycle.cycle_id }})
         </option>

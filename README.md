@@ -67,8 +67,8 @@ runtime storage. It remains a developer-only utility for deterministic
 testing and controlled product demonstrations.
 
 As of December 29, 2026, the full automated regression suite passes
-all 410 tests. Integrated functional verification of the repaired
-demo generator also passed all eight checkpoints.
+all 452 tests. Integrated functional verification of the repaired
+demo generator also passed all eight checkpoints. Multiple-cycle functional verification has also confirmed isolated historical reporting, active-cycle submissions, advance enrollment, and protection against ambiguous active-cycle authority.
 
 Sustained local acceptance testing remains required.
 

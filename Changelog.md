@@ -222,6 +222,32 @@ Validation:
 - Isolated functional verification: 10/10 passed.
 - CLI and UI leaderboard reports verified as identical.
 
+#### Cycle State and Operational Boundaries — Repair 06
+
+- Introduced authoritative active-cycle selection.
+- Added protection against multiple simultaneously active cycles.
+- Centralized cycle creation and membership enrollment services.
+- Enforced cycle and participant existence validation during enrollment.
+- Rejected new enrollment in closed cycles.
+- Preserved advance enrollment in planned cycles.
+- Separated administrative enrollment choices from historical
+  membership filters.
+- Added dynamic minimum cycle creation years and start dates
+  based on the configured gym timezone.
+- Enforced cycle year, date-range, identifier, and overlap validation.
+- Rejected future-dated CLI submissions before storage access.
+- Preserved valid historical submissions and historical reporting.
+
+Validation:
+
+- Added 42 automated regression tests.
+- Full automated test suite: 452/452 passed.
+- Multiple-cycle functional verification: 14/14 passed.
+- Historical, active, and multiple planned cycles verified within
+  one accumulated dataset.
+- CLI and UI leaderboard agreement verified.
+- Ambiguous cycle integrity protection and recovery verified.
+
 ## [1.1.0-dev] — 2026-04-09
 
 ### Status

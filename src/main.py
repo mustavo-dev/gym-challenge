@@ -2,18 +2,16 @@ from __future__ import annotations
 
 import argparse
 
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 
 from src.gymchallenge.runtime_config import get_runtime_timezone, get_runtime_admin_name
-from src.gymchallenge.models import Cycle
-from src.gymchallenge.storage_json import load_list, save_list
+from src.gymchallenge.storage_json import load_list
 from src.gymchallenge.data_paths import data_path, exports_path
 from src.gymchallenge.participant_ops import generate_participant_id
 from src.gymchallenge.storage_ops import append_row
-from src.gymchallenge.membership_ops import has_membership
-from src.gymchallenge.cycle_ops import build_cycle_id, build_cycle_name, has_cycle_id
-from src.gymchallenge.cycle_timeline import cycle_status, cycle_overlaps_existing, cycle_window_start, cycle_window_end
+from src.gymchallenge.cycle_timeline import cycle_status, cycle_window_start, cycle_window_end
 from src.gymchallenge.cycle_store import find_cycle_row
+from src.gymchallenge.cycle_service import record_cycle
 from src.gymchallenge.demo_data_generator import generate_demo_dataset
 from src.gymchallenge.demo_data_service import persist_demo_dataset
 from src.gymchallenge.dataset_reset_service import reset_dataset
@@ -24,6 +22,10 @@ from src.gymchallenge.lifecycle_service import reconcile_cycle_lifecycle, record
 from src.gymchallenge.report_service import(
     generate_cycle_report,
     render_report_csv,
+)
+from src.gymchallenge.membership_service import (
+    MembershipEnrollmentError,
+    record_membership,
 )
 
 RUNTIME_TZ = get_runtime_timezone()
@@ -92,28 +94,30 @@ def cmd_membership_add(args: argparse.Namespace) -> int:
     cycle_id = args.cycle_id.strip()
     participant_id = args.participant_id.strip()
 
-    if not cycle_id or not participant_id:
-        raise ValueError("cycle-id and participant-id are required")
+    try:
+        row = record_membership(
+            cycle_id=cycle_id,
+            participant_id=participant_id,
+            joined_at=datetime.now(RUNTIME_TZ),
+            tz=RUNTIME_TZ,
+        )
 
-    path = data_path("memberships.json")
-    existing = load_list(path)
+    except MembershipEnrollmentError as exc:
+        if exc.code == "duplicate_membership":
+            print(
+                f"Membership already exists: "
+                f"cycle={cycle_id} participant={participant_id}"
+            )
+            return 0
 
-    if has_membership(existing, cycle_id=cycle_id, participant_id=participant_id):
-        print(f"Membership already exists: cycle={cycle_id} participant={participant_id}")
-        return 0
+        raise
 
-    row = {
-        "cycle_id": cycle_id,
-        "participant_id": participant_id,
-        "active_in_cycle": True,
-        "joined_at": datetime.now(RUNTIME_TZ).isoformat(),
-        "left_at": None,
-        "inactive_reason": None,
-        "inactive_effective_score_day": None,
-    }
+    print(
+        f"Added membership: "
+        f"cycle={row['cycle_id']} "
+        f"participant={row['participant_id']}"
+    )
 
-    append_row(path, row)
-    print(f"Added membership: cycle={cycle_id} participant={participant_id}")
     return 0
 
 def cmd_submission_add(args: argparse.Namespace) -> int:
@@ -128,8 +132,29 @@ def cmd_submission_add(args: argparse.Namespace) -> int:
     else:
         submitted_at = as_of
 
-    memberships = load_memberships(load_list(data_path("memberships.json")))
-    cycles = load_cycles(load_list(data_path("cycles.json")))
+    if (
+        submitted_at.tzinfo is None
+        or submitted_at.utcoffset() is None
+    ):
+        raise ValueError(
+            "Submission timestamp must be timezone-aware."
+        )
+
+    if (
+        submitted_at.astimezone(timezone.utc)
+        > as_of.astimezone(timezone.utc)
+    ):
+        raise ValueError(
+            "Submission timestamp cannot be in the future."
+        )
+
+    memberships = load_memberships(
+        load_list(data_path("memberships.json"))
+    )
+
+    cycles = load_cycles(
+        load_list(data_path("cycles.json"))
+    )
 
     row = record_submission(
         cycle_id=cycle_id,
@@ -142,7 +167,10 @@ def cmd_submission_add(args: argparse.Namespace) -> int:
         source="manual",
     )
 
-    cycle = next(c for c in cycles if c.cycle_id == cycle_id)
+    cycle = next(
+        c for c in cycles
+        if c.cycle_id == cycle_id
+    )
 
     print(
         f"Added submission: {row['submission_id']} "
@@ -262,46 +290,20 @@ def cmd_system_reconcile_lifecycle(args: argparse.Namespace) -> int:
     return 0
 
 def cmd_cycle_create(args: argparse.Namespace) -> int:
-    season = args.season.strip()
-    year = int(args.year)
-    start_day = date.fromisoformat(args.start_day)
-    end_day = date.fromisoformat(args.end_day)
-
-    if end_day < start_day:
-        raise ValueError("end must be on or after start")
-
-    path = data_path("cycles.json")
-    rows = load_list(path)
-
-    cycle_id = build_cycle_id(season, year)
-    name = build_cycle_name(season, year)
-
-    new_cycle = Cycle(
-        cycle_id=cycle_id,
-        name=name,
-        start_day=start_day,
-        end_day=end_day,
+    row = record_cycle(
+        season=args.season,
+        year=args.year,
+        start_day=args.start_day,
+        end_day=args.end_day,
         created_at=datetime.now(RUNTIME_TZ),
+        tz=RUNTIME_TZ,
     )
 
-    existing_cycles = load_cycles(rows)
+    print(
+        f"Created cycle: {row['cycle_id']} ({row['name']}) "
+        f"{row['start_day']}..{row['end_day']}"
+    )
 
-    if cycle_overlaps_existing(new_cycle, existing_cycles, RUNTIME_TZ):
-        raise ValueError("new cycle overlaps an existing cycle active window")
-
-    if has_cycle_id(rows, cycle_id):
-        raise ValueError(f"cycle already exists: {cycle_id}")
-
-    row = {
-        "cycle_id": cycle_id,
-        "name": name,
-        "start_day": start_day.isoformat(),
-        "end_day": end_day.isoformat(),
-        "created_at": datetime.now(RUNTIME_TZ).isoformat(),
-    }
-
-    append_row(path, row)
-    print(f"Created cycle: {cycle_id} ({name}) {start_day.isoformat()}..{end_day.isoformat()}")
     return 0
 
 def cmd_cycle_list(args: argparse.Namespace) -> int:
