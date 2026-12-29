@@ -14,7 +14,8 @@ from src.gymchallenge.membership_ops import has_membership
 from src.gymchallenge.cycle_ops import build_cycle_id, build_cycle_name, has_cycle_id
 from src.gymchallenge.cycle_timeline import cycle_status, cycle_overlaps_existing, cycle_window_start, cycle_window_end
 from src.gymchallenge.cycle_store import find_cycle_row
-from src.gymchallenge.demo_data_generator import generate_demo_participants, generate_demo_memberships, generate_demo_submissions
+from src.gymchallenge.demo_data_generator import generate_demo_dataset
+from src.gymchallenge.demo_data_service import persist_demo_dataset
 from src.gymchallenge.loaders import load_memberships, load_cycles
 from src.gymchallenge.submission_service import record_submission
 from src.gymchallenge.correction_service import record_correction
@@ -366,59 +367,25 @@ def cmd_cycle_show(args: argparse.Namespace) -> int:
     return 0
 
 def cmd_system_generate_demo_data(args: argparse.Namespace) -> int:
-    cycle_id = args.cycle_id
-    participant_count = args.participants
-    seed = args.seed
-    miss_rate = args.miss_rate
-
-    from_day = date.fromisoformat(args.from_day)
-    to_day = date.fromisoformat(args.to_day)
-
-    tz = RUNTIME_TZ
-
-    print("Generating demo dataset...")
-    print(f"Participants: {participant_count}")
-    print(f"Cycle: {cycle_id}")
-    print(f"Range: {from_day} .. {to_day}")
-    print(f"Seed: {seed}")
-
-    participants = generate_demo_participants(
-        count=participant_count,
-        seed=seed,
+    dataset = generate_demo_dataset(
+        cycle_id=args.cycle_id,
+        participant_count=args.participants,
+        from_day=date.fromisoformat(args.from_day),
+        to_day=date.fromisoformat(args.to_day),
+        seed=args.seed,
+        miss_rate=args.miss_rate,
+        tz=RUNTIME_TZ,
     )
 
-    memberships = generate_demo_memberships(
-        cycle_id=cycle_id,
-        participant_rows=participants,
+    destination = persist_demo_dataset(
+        dataset=dataset,
+        output_dir=args.output_dir,
     )
 
-    submissions = generate_demo_submissions(
-        cycle_id=cycle_id,
-        participant_rows=participants,
-        from_day=from_day,
-        to_day=to_day,
-        seed=seed,
-        miss_rate=miss_rate,
-        tz=tz,
-    )
+    print(f"Demo dataset written to: {destination}")
 
-    # Reset demo-owned data files so each run starts clean
-    save_list(data_path("participants.json"), [])
-    save_list(data_path("memberships.json"), [])
-    save_list(data_path("submissions.json"), [])
-    save_list(data_path("corrections.json"), [])
-    save_list(data_path("membership_events.json"), [])
-
-    save_list(data_path("participants.json"), participants)
-    save_list(data_path("memberships.json"), memberships)
-    save_list(data_path("submissions.json"), submissions)
-
-    print("Demo dataset written.")
-    print(f"participants: {len(participants)}")
-    print(f"memberships: {len(memberships)}")
-    print(f"submissions: {len(submissions)}")
-    print("corrections: 0")
-    print("membership_events: 0")
+    for filename, rows in dataset.items():
+        print(f"{filename}: {len(rows)}")
 
     return 0
 
@@ -440,7 +407,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     s_demo = system_sub.add_parser(
         "generate-demo-data",
-        help="Generate deterministic demo dataset",
+        help="Generate an isolated deterministic demo dataset",
     )
 
     s_demo.add_argument("--cycle-id", required=True)
@@ -449,6 +416,11 @@ def build_parser() -> argparse.ArgumentParser:
     s_demo.add_argument("--to-day", required=True)
     s_demo.add_argument("--seed", type=int, default=42)
     s_demo.add_argument("--miss-rate", type=float, default=0.2)
+    s_demo.add_argument(
+        "--output-dir",
+        required=True,
+        help="New isolated directory for the demonstration dataset",
+    )
 
     s_demo.set_defaults(func=cmd_system_generate_demo_data)
 

@@ -143,6 +143,41 @@ Validation:
 
 Implementation and accelerated functional verification are complete. Final acceptance remains subject to successful completion of the remaining repairs and the next sustained acceptance trial.
 
+### Repair and Validation Update — 2026-12-29
+
+#### Demo Data Generator — Repair 03
+
+- Repaired inconsistent timezone parameters and references.
+- Removed hardcoded participant creation and membership join dates.
+- Reused shared participant identity generation.
+- Aligned synthetic records with current participant and membership models.
+- Added deterministic generation of all seven runtime data files.
+- Added generation parameter validation.
+- Separated dataset generation from persistence.
+- Required an explicit isolated output directory.
+- Protected normal runtime data and existing demonstration datasets.
+- Added persistence failure cleanup.
+- Updated CLI integration and command documentation.
+
+#### Validation
+
+- Targeted automated tests: 29 of 29 passed.
+- Full automated regression suite: 373 of 373 passed.
+- Integrated functional verification: 8 of 8 checkpoints passed.
+- All previously outstanding demo data generator test errors resolved.
+
+Functional verification confirmed deterministic generation,
+runtime data protection, automatic lifecycle reconstruction,
+correct leaderboard scoring, UI and CLI report agreement,
+and idempotent reconciliation.
+
+#### Deferred Work
+
+- Developer-exclusive demonstration UI.
+- Dedicated hosted demonstration environment.
+- Exclusion of demo generation capabilities from customer
+  production distributions.
+
 ## [1.1.0-dev] — 2026-04-09
 
 ### Status

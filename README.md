@@ -62,6 +62,16 @@ Current priorities are:
 
 The project is not yet ready for production release.
 
+The demo data generator has been repaired and isolated from normal
+runtime storage. It remains a developer-only utility for deterministic
+testing and controlled product demonstrations.
+
+As of December 29, 2026, the full automated regression suite passes
+all 373 tests. Integrated functional verification of the repaired
+demo generator also passed all eight checkpoints.
+
+Sustained local acceptance testing remains required.
+
 ## Acceptance Testing
 
 Development has included three major acceptance-testing phases:

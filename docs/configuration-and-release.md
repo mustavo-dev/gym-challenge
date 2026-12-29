@@ -221,6 +221,9 @@ Before progressing toward hosted deployment, confirm:
 - [ ] The required local acceptance trial passes.
 - [ ] Required pre-hosted work is complete.
 - [ ] No customer-specific values remain hardcoded in runtime code.
+- [ ] Confirm developer-only demo generation modules, CLI commands,
+  and demonstration controls are excluded from customer
+  production distributions.
 
 Before production release, also confirm:
 

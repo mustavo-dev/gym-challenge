@@ -160,35 +160,54 @@ Date-range arguments are no longer required because reconciliation evaluates the
 
 ### `system generate-demo-data`
 
-Generates a deterministic demonstration dataset for development and validation purposes.
-
-Command help:
-
-```bash
-python3 -m src.main system generate-demo-data --help
-```
+Generates a deterministic, self-contained synthetic dataset for
+development, validation, and controlled demonstrations.
 
 Required arguments:
 
 - `--cycle-id`
 - `--from-day`
 - `--to-day`
+- `--output-dir`
 
 Optional arguments:
 
-- `--participants`
-- `--seed`
-- `--miss-rate`
+- `--participants` — Defaults to 30.
+- `--seed` — Defaults to 42.
+- `--miss-rate` — Defaults to 0.2.
 
-This command is intended for controlled development and test environments.
+Example:
 
-Demo data generation must not be executed against a live customer dataset.
+```bash
+python3 -m src.main system generate-demo-data \
+    --cycle-id demo26 \
+    --participants 30 \
+    --from-day 2026-03-01 \
+    --to-day 2026-03-14 \
+    --seed 42 \
+    --miss-rate 0.2 \
+    --output-dir /tmp/gym-challenge-demo26
+```
 
-Known status:
+The output directory must not already exist. Its parent directory
+must exist.
 
-The demo data generator currently has two outstanding automated test errors requiring investigation.
+The generator creates all seven runtime JSON files using synthetic
+participant information and cycle-relative, timezone-aware timestamps.
 
-Its retention and operational suitability must be reviewed before release.
+Generation and persistence are handled by separate backend components.
+
+The command rejects existing output directories, symbolic link
+destinations, and destinations within the normal runtime data directory.
+
+Generation does not modify the application's active runtime dataset.
+
+Generated datasets may be loaded into a separate development or
+demonstration environment for lifecycle, scoring, and reporting
+validation.
+
+Demo generation is a developer-only utility and must be excluded from
+customer production releases.
 
 ## `correction`
 

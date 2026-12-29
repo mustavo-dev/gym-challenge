@@ -287,6 +287,58 @@ All lifecycle execution paths must use the shared backend implementation.
 
 The next local acceptance trial must exercise the lifecycle over a full 14-score-day cycle before the repaired application is considered ready to progress toward hosted deployment.
 
+## 2026-12-29 — Isolated Demo Data Generation
+
+### Decision
+
+Retain the demo data generator as a developer-only development,
+validation, and product demonstration utility.
+
+Separate deterministic dataset generation from dataset persistence.
+
+### Rationale
+
+The previous implementation could overwrite normal runtime data,
+used hardcoded timestamps, and contained inconsistent timezone
+handling.
+
+A self-contained synthetic dataset supports repeatable testing and
+future product demonstrations without exposing customer information.
+
+### Safety Requirements
+
+- Require an explicit, new output directory.
+- Reject existing destinations.
+- Reject destinations within normal runtime storage.
+- Reject symbolic link destinations.
+- Preserve existing customer and demonstration datasets.
+- Clean up newly created output directories when persistence fails.
+
+### Production Distribution
+
+Demo generation code, CLI commands, and associated demonstration
+controls must be excluded from customer production releases.
+
+A future developer-exclusive demonstration UI may reuse the shared
+generation service within a separate demonstration environment.
+
+Customer administrators must not receive access to demo generation.
+
+### Validation
+
+- Targeted automated tests: 29 of 29 passed.
+- Full automated regression suite: 373 of 373 passed.
+- Integrated functional verification: 8 of 8 checkpoints passed.
+
+The isolated verification generated 12 synthetic participants,
+92 valid submissions, and six automatic lifecycle events across
+a 14-score-day cycle spanning a daylight saving time transition.
+
+UI and CLI leaderboard results matched independently calculated
+expected scores.
+
+Repeated reconciliation produced no duplicate events.
+
 ## 2026-12-28 — Archive-aware scoring and lifecycle processing
 
 ### Decision
