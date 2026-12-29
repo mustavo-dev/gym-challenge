@@ -169,6 +169,27 @@ a participated day or prevent automatic inactivity.
 
 Corrections must not be used to award bonus points or extra credit.
 
+## Administrative Display Ordering
+
+Submission and history views default to newest-first chronological
+ordering and support oldest-first ordering.
+
+The submissions page also supports:
+
+- Highest points.
+- Lowest points.
+- Alphabetical participant name.
+- Participant filtering.
+- Points filtering.
+
+Corrections are displayed newest first. Identical correction creation
+instants respect last-appended-first precedence.
+
+Chronological ordering compares actual timestamp instants, including
+across daylight saving time transitions and different timezone offsets.
+
+Filtering and sorting do not modify stored records.
+
 ## Cycle Creation and Membership Enrollment
 
 ### Creating a Cycle

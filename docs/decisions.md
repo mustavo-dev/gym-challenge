@@ -529,3 +529,40 @@ CLI commands and UI administrative actions.
 - Multiple-cycle functional verification: 14/14 passed.
 - Historical and active CLI/UI leaderboard agreement verified.
 - Dataset integrity rejection and recovery verified.
+
+## 2026-12-29 — Chronological Administrative Display Integrity
+
+### Decision
+
+Administrative chronological sorting uses complete timezone-aware
+timestamps normalized to UTC.
+
+Human-readable timestamp labels must not determine chronological
+ordering.
+
+Correction records sharing identical creation instants display the
+last appended correction first.
+
+### Rationale
+
+Lexicographical timestamp sorting can produce incorrect ordering
+across timezone offsets and daylight saving time transitions.
+
+Sorting minute-truncated display labels can also misorder records
+created within the same minute.
+
+### Consequences
+
+- Submission, correction, and history views use a shared
+  chronological sorting helper.
+- Existing display formatting and supported filters are preserved.
+- Full timestamp precision determines chronological ordering.
+- Naive timestamps are rejected rather than assigned an assumed timezone.
+- Administrative display operations do not alter stored records.
+
+### Validation
+
+- New automated regression tests: 12/12 passed.
+- Expanded regression suite: 77/77 passed.
+- Full automated test suite: 464/464 passed.
+- Isolated functional verification: 12/12 passed.

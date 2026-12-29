@@ -182,6 +182,19 @@ The admin submissions view must provide:
 - Source
 - Reliable sort behavior by timestamp and other supported filters
 
+Administrative submission sorting must compare complete chronological
+timestamp instants rather than formatted display strings.
+
+Newest-first ordering is the default. Oldest-first, highest-points,
+lowest-points, and alphabetical participant sorting must remain
+available.
+
+Participant and points filters must operate independently of the
+selected sort order.
+
+Chronological sorting must remain accurate across timezone offsets,
+daylight saving time transitions, and differences in timestamp precision.
+
 ## Correction Requirements
 
 The system must allow an admin to create administrative corrections for legitimate scoring errors.

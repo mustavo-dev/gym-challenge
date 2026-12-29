@@ -11,6 +11,7 @@ from src.gymchallenge.storage_json import load_list
 from src.gymchallenge.scoring_time import score_day_for_timestamp
 
 from src.ui.config import get_ui_timezone
+from src.ui.services.timestamp_sort import timestamp_sort_key
 
 
 def get_submissions_for_list() -> list[dict[str, Any]]:
@@ -50,7 +51,12 @@ def get_submissions_for_list() -> list[dict[str, Any]]:
             }
         )
 
-    items.sort(key=lambda item: item["submitted_display"], reverse=True)
+    items.sort(
+        key=lambda item: timestamp_sort_key(
+            item["submitted_at_raw"]
+        ),
+        reverse=True,
+    )
     return items
 
 def filter_and_sort_submissions_for_view(
@@ -60,28 +66,61 @@ def filter_and_sort_submissions_for_view(
     sort_value: str,
 ) -> list[dict[str, str]]:
     """Filter and sort submission rows for admin display."""
+
     rows = submissions
 
     if participant_id:
-        rows = [row for row in rows if row.get("participant_id") == participant_id]
+        rows = [
+            row for row in rows
+            if row.get("participant_id") == participant_id
+        ]
 
     if points_value != "":
         try:
             points_int = int(points_value)
-            rows = [row for row in rows if row.get("points") == points_int]
+
+            rows = [
+                row for row in rows
+                if row.get("points") == points_int
+            ]
+
         except ValueError:
             pass
 
     if sort_value == "oldest":
-        rows = sorted(rows, key=lambda row: row.get("submitted_at_raw", ""))
+        rows = sorted(
+            rows,
+            key=lambda row: timestamp_sort_key(
+                row["submitted_at_raw"]
+            ),
+        )
+
     elif sort_value == "highest_points":
-        rows = sorted(rows, key=lambda row: row.get("points", 0), reverse=True)
+        rows = sorted(
+            rows,
+            key=lambda row: row.get("points", 0),
+            reverse=True,
+        )
+
     elif sort_value == "lowest_points":
-        rows = sorted(rows, key=lambda row: row.get("points", 0))
+        rows = sorted(
+            rows,
+            key=lambda row: row.get("points", 0),
+        )
+
     elif sort_value == "name_az":
-        rows = sorted(rows, key=lambda row: row.get("display_name", "").lower())
+        rows = sorted(
+            rows,
+            key=lambda row: row.get("display_name", "").lower(),
+        )
+
     else:
-        # default newest first
-        rows = sorted(rows, key=lambda row: row.get("submitted_at_raw", ""), reverse=True)
+        rows = sorted(
+            rows,
+            key=lambda row: timestamp_sort_key(
+                row["submitted_at_raw"]
+            ),
+            reverse=True,
+        )
 
     return rows

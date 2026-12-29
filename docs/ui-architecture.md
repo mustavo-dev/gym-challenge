@@ -194,6 +194,22 @@ The post-alpha repair cycle introduced important UI/runtime changes:
 - Reconstructed lifecycle history in leaderboard computation
 - Historical membership eligibility enforced during submissions
 
+## Chronological Administrative Display Ordering
+
+Administrative submission, correction, and history views use the
+shared `timestamp_sort_key()` helper in `timestamp_sort.py`.
+
+The helper normalizes timezone-aware timestamps to UTC before
+chronological comparison.
+
+Full timestamp precision is retained for sorting independently
+of human-readable display formatting.
+
+Correction records with identical creation instants are displayed
+in last-appended-first order, consistent with correction precedence.
+
+Display sorting and filtering do not modify persisted records.
+
 ## Cycle Creation and Membership Enrollment
 
 Administrative cycle creation and membership enrollment delegate

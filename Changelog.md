@@ -248,6 +248,23 @@ Validation:
 - CLI and UI leaderboard agreement verified.
 - Ambiguous cycle integrity protection and recovery verified.
 
+#### Chronological Administrative Display Integrity — Repair 07
+
+- Introduced a shared UTC-normalized timestamp sorting helper.
+- Corrected chronological submission, correction, and history ordering.
+- Preserved full timestamp precision during sorting.
+- Aligned identical correction timestamp ordering with correction
+  append-order precedence.
+- Preserved existing display formatting, filtering, and sorting options.
+- Verified that administrative display operations do not modify
+  persisted records.
+
+Validation:
+
+- New automated regression tests: 12/12 passed.
+- Full automated test suite: 464/464 passed.
+- Isolated functional verification: 12/12 passed.
+
 ## [1.1.0-dev] — 2026-04-09
 
 ### Status

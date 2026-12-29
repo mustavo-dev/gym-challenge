@@ -6,6 +6,8 @@ from src.gymchallenge.display_names import build_display_name_map
 from src.gymchallenge.loaders import load_corrections, load_system_events
 from src.gymchallenge.storage_json import load_list
 
+from src.ui.services.timestamp_sort import timestamp_sort_key
+
 
 def get_history_for_list() -> list[dict[str, str]]:
     """Return admin history rows for display."""
@@ -20,7 +22,7 @@ def get_history_for_list() -> list[dict[str, str]]:
 
     items: list[dict[str, str]] = []
 
-    for correction in corrections:
+    for correction in reversed(corrections):
         admin_display = correction.admin.title() if correction.admin else "Admin"
 
         items.append(
@@ -75,7 +77,10 @@ def get_history_for_list() -> list[dict[str, str]]:
             }
         )
 
-    items.sort(key=lambda row: row["date_raw"], reverse=True)
+    items.sort(
+        key=lambda row: timestamp_sort_key(row["date_raw"]),
+        reverse=True,
+    )
     return items
 
 
@@ -85,18 +90,26 @@ def filter_and_sort_history_for_view(
     participant_id: str,
     sort_value: str,
 ) -> list[dict[str, str]]:
-    """Filter and sort history rows for admin display."""
+    """Filter and chronologically sort administrative history."""
+
     rows = history_entries
 
     if entry_type and entry_type != "all":
-        rows = [row for row in rows if row.get("entry_type_key") == entry_type]
+        rows = [
+            row for row in rows
+            if row.get("entry_type_key") == entry_type
+        ]
 
     if participant_id:
-        rows = [row for row in rows if row.get("participant_id") == participant_id]
+        rows = [
+            row for row in rows
+            if row.get("participant_id") == participant_id
+        ]
 
-    if sort_value == "oldest":
-        rows = sorted(rows, key=lambda row: row.get("date_raw", ""))
-    else:
-        rows = sorted(rows, key=lambda row: row.get("date_raw", ""), reverse=True)
+    rows = sorted(
+        rows,
+        key=lambda row: timestamp_sort_key(row["date_raw"]),
+        reverse=sort_value != "oldest",
+    )
 
     return rows

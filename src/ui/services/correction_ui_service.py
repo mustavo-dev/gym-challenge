@@ -8,15 +8,25 @@ from src.gymchallenge.data_paths import data_path
 from src.gymchallenge.display_names import build_display_name_map
 from src.gymchallenge.loaders import load_corrections
 from src.gymchallenge.storage_json import load_list
+from src.ui.services.timestamp_sort import timestamp_sort_key
 
 
 def get_corrections_for_list() -> list[dict[str, Any]]:
-    """Return correction rows formatted for admin list display."""
+    """Return correction rows in chronological newest-first order."""
+
     participant_rows = load_list(data_path("participants.json"))
     display_name_map = build_display_name_map(participant_rows)
 
     correction_rows = load_list(data_path("corrections.json"))
     corrections = load_corrections(correction_rows)
+
+    corrections = sorted(
+        reversed(corrections),
+        key=lambda correction: timestamp_sort_key(
+            correction.created_at
+        ),
+        reverse=True,
+    )
 
     items: list[dict[str, Any]] = []
 
@@ -33,10 +43,12 @@ def get_corrections_for_list() -> list[dict[str, Any]]:
                 "score_day": correction.score_day.isoformat(),
                 "new_points": correction.new_points,
                 "reason": correction.reason,
-                "created_display": correction.created_at.isoformat(sep=" ", timespec="minutes"),
+                "created_display": correction.created_at.isoformat(
+                    sep=" ",
+                    timespec="minutes",
+                ),
                 "admin_display": correction.admin.title(),
             }
         )
 
-    items.sort(key=lambda item: item["created_display"], reverse=True)
     return items
