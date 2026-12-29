@@ -153,7 +153,19 @@ Invalid corrections are rejected without creating a correction record. The admin
 
 Successful corrections create a new administrative history record.
 
-Previous corrections and original submissions are preserved. The latest correction takes precedence in score computation.
+If an administrator needs to correct a previously corrected score,
+another correction may be recorded for the same participant,
+cycle, and score day.
+
+The most recently created correction determines the applicable
+daily points. When creation timestamps represent the same instant,
+the last recorded correction takes precedence.
+
+All previous corrections and original submissions remain preserved
+in the historical records.
+
+Correcting a missed day's points does not convert that day into
+a participated day or prevent automatic inactivity.
 
 Corrections must not be used to award bonus points or extra credit.
 

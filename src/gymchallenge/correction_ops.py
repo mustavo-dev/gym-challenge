@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
 
 from .cycle_rules import score_day_in_cycle
@@ -127,3 +127,10 @@ def validate_correction(
             code="score_day_not_completed",
             message="Corrections may only be applied to completed score days."
         )
+
+def correction_timestamp_utc(timestamp: datetime) -> datetime:
+    """Normalize a correction timestamp for chronological comparison."""
+    if timestamp.tzinfo is None or timestamp.utcoffset() is None:
+        raise ValueError("Correction timestamp must be timezone-aware")
+
+    return timestamp.astimezone(timezone.utc)

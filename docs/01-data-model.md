@@ -190,6 +190,26 @@ Correction records represent admin overrides for a participant’s score on a sp
 - `created_at`
 - `admin`
 
+### Correction Precedence
+
+Corrections are append-only historical records. A subsequent
+correction does not replace or delete an earlier correction record.
+
+Correction precedence is determined by:
+
+1. Participant, cycle, and score-day association.
+2. Creation timestamp normalized to UTC.
+3. Stored append order when creation instants are identical.
+
+Correction creation timestamps must be timezone-aware.
+
+Historical report generation considers only corrections created
+at or before the report evaluation timestamp.
+
+Corrections change daily points only. They do not establish
+participation, reset missed-day streaks, or independently trigger
+membership lifecycle transitions.
+
 ### Notes
 
 - Corrections are administrative replacement scores, not additional points.

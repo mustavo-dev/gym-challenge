@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 from dataclasses import dataclass
 
 from .archive_timeline import ArchiveTimeline
+from .correction_ops import correction_timestamp_utc
 from .models import Submission, Membership, Correction, MembershipEvent
 from .scoring_time import score_day_for_timestamp, last_completed_score_day
 from .cycle_rules import score_day_in_cycle
@@ -104,8 +105,15 @@ def compute_daily_scores(
 
     # 4) Apply corrections (points only; does NOT change participated)
     if corrections:
-        # latest correction wins => sort by created_at ascending and overwrite as we go
-        corrections_sorted = sorted(corrections, key=lambda c: c.created_at)
+        # Latest correction wins => sort by created_at ascending and overwrite as we go
+        # Sort by actual creation instant. Stable sorting preserves
+        # append order when correction timestamps are identical.
+        corrections_sorted = sorted(
+            corrections,
+            key=lambda correction: correction_timestamp_utc(
+                correction.created_at
+            ),
+        )
 
         for corr in corrections_sorted:
             if corr.participant_id not in result:

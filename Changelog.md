@@ -205,6 +205,23 @@ byte-for-byte before resetting the synthetic dataset.
 No duplicate archival events were generated, and the reset event
 remained visible through administrative history.
 
+#### Historical Correction Precedence — Repair 05
+
+- Established deterministic chronological correction precedence.
+- Normalized correction timestamps to UTC before comparison.
+- Preserved append-order precedence for identical creation instants.
+- Excluded future corrections from historical report calculations.
+- Added timezone and daylight saving time regression coverage.
+- Verified that corrections preserve original submissions,
+  participation status, and membership lifecycle behavior.
+
+Validation:
+
+- Targeted automated tests: 60/60 passed.
+- Full automated test suite: 410/410 passed.
+- Isolated functional verification: 10/10 passed.
+- CLI and UI leaderboard reports verified as identical.
+
 ## [1.1.0-dev] — 2026-04-09
 
 ### Status

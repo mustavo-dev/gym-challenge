@@ -1120,3 +1120,87 @@ class ReportServiceTests(unittest.TestCase):
                 )
 
                 self.assertEqual(result.leaderboard, expected)
+
+    def test_report_respects_correction_creation_cutoff(self):
+        score_day = date(2026, 3, 1)
+
+        cycle = Cycle(
+            cycle_id="c1",
+            name="Test Cycle",
+            start_day=score_day,
+            end_day=score_day,
+            created_at=datetime(
+                2026, 3, 1, 12, 0, tzinfo=BERLIN
+            ),
+        )
+
+        membership = Membership(
+            cycle_id="c1",
+            participant_id="p1",
+            active_in_cycle=True,
+            joined_at=datetime(
+                2026, 3, 1, 12, 0, tzinfo=BERLIN
+            ),
+        )
+
+        corrections = [
+            Correction(
+                correction_id=f"corr{index}",
+                cycle_id="c1",
+                participant_id="p1",
+                score_day=score_day,
+                new_points=points,
+                reason="Test correction",
+                created_at=timestamp,
+                admin="Test Admin",
+            )
+            for index, (points, timestamp) in enumerate(
+                [
+                    (
+                        4,
+                        datetime(
+                            2026, 3, 2, 12, 0, tzinfo=BERLIN
+                        ),
+                    ),
+                    (
+                        2,
+                        datetime(
+                            2026, 3, 3, 12, 0, tzinfo=BERLIN
+                        ),
+                    ),
+                    (
+                        5,
+                        datetime(
+                            2026, 3, 3, 13, 0, tzinfo=BERLIN
+                        ),
+                    ),
+                ],
+                start=1,
+            )
+        ]
+
+        cases = [
+            (datetime(2026, 3, 3, 11, 0, tzinfo=BERLIN), 4),
+            (datetime(2026, 3, 3, 12, 0, tzinfo=BERLIN), 2),
+            (datetime(2026, 3, 3, 13, 0, tzinfo=BERLIN), 5),
+        ]
+
+        for as_of, expected_points in cases:
+            with self.subTest(as_of=as_of):
+                result = build_cycle_report(
+                    cycle_id="c1",
+                    cycles=[cycle],
+                    memberships=[membership],
+                    membership_events=[],
+                    submissions=[],
+                    corrections=corrections,
+                    participant_rows=[],
+                    as_of=as_of,
+                    tz=BERLIN,
+                    include_inactive=True,
+                )
+
+                self.assertEqual(
+                    result.leaderboard,
+                    [("p1", expected_points)],
+                )

@@ -402,6 +402,48 @@ Future customer-accessible reset functionality would require an
 explicit product decision and appropriate authorization, recovery,
 and data-retention safeguards.
 
+## 2026-12-29 — Deterministic Historical Correction Precedence
+
+### Decision
+
+Correction precedence is determined by the actual chronological
+creation instant rather than the order in which correction records
+are retrieved.
+
+Creation timestamps are normalized to UTC before comparison.
+
+When multiple corrections share an identical creation instant,
+stored append order determines precedence, with the last appended
+correction taking precedence.
+
+Historical reports exclude corrections created after their
+evaluation timestamp.
+
+### Rationale
+
+Correction history must remain deterministic across timezone
+representations, daylight saving time transitions, and historical
+report evaluation periods.
+
+Administrative corrections must not retroactively alter participation
+or membership lifecycle behavior.
+
+### Consequences
+
+- All correction records remain preserved.
+- Original submissions remain unchanged.
+- Corrections modify points only.
+- Future corrections cannot influence earlier historical reports.
+- CLI and UI reporting use the same correction precedence behavior.
+- Timezone-aware correction creation timestamps are required.
+
+### Validation
+
+- Targeted automated tests: 60/60 passed.
+- Full automated test suite: 410/410 passed.
+- Isolated functional verification: 10/10 passed.
+- CLI and UI leaderboard output verified as identical.
+
 ## 2026-12-28 — Archive-aware scoring and lifecycle processing
 
 ### Decision

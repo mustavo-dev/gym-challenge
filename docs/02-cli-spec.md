@@ -270,6 +270,18 @@ python3 -m src.main correction add \
 
 All five arguments are required.
 
+Multiple corrections may be recorded for the same participant,
+cycle, and score day.
+
+The correction with the latest chronological creation timestamp
+takes precedence. If creation instants are identical, the last
+appended correction takes precedence.
+
+All previous correction records are preserved.
+
+Corrections modify daily points without altering the original
+submission, participation status, or membership lifecycle.
+
 ### Correction Rules
 
 - The specified cycle must exist.

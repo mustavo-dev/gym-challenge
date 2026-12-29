@@ -5,10 +5,11 @@ import csv
 from io import StringIO
 
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
 
 from .archive_timeline import build_archive_timelines
+from .correction_ops import correction_timestamp_utc
 from .models import Cycle, MembershipEvent
 from .cycle_timeline import cycle_status
 from .display_names import build_display_name_map
@@ -133,8 +134,11 @@ def build_cycle_report(
     ]
 
     cycle_corrections = [
-        c for c in corrections
-        if c.cycle_id == cycle_id
+        correction
+        for correction in corrections
+        if correction.cycle_id == cycle_id
+        and correction_timestamp_utc(correction.created_at)
+        <= as_of.astimezone(timezone.utc)
     ]
 
     participant_ids = sorted({

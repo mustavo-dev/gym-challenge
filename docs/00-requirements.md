@@ -185,7 +185,21 @@ Corrections must override base scoring for the relevant participant and score da
 
 Multiple corrections for the same participant, cycle, and score day must be permitted and preserved for administrative auditing.
 
-The latest correction must take precedence.
+Correction precedence and historical reporting requirements:
+
+- Corrections modify daily points without modifying participation
+  status or the original submission record.
+- When multiple corrections exist for the same participant, cycle,
+  and score day, the correction with the latest creation instant
+  takes precedence.
+- Correction timestamps are compared chronologically, regardless
+  of timezone representation or daylight saving time transitions.
+- When correction creation instants are identical, the last
+  appended correction takes precedence.
+- Historical reports must exclude corrections created after the
+  report evaluation timestamp.
+- All correction records must remain available for historical
+  review and auditing.
 
 CLI and UI correction workflows must use the same backend validation and persistence logic.
 
