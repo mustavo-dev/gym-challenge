@@ -276,6 +276,22 @@ Validation:
 
 No additional implementation changes were required.
 
+#### Dependency Security Remediation
+
+- Updated Werkzeug from version 3.1.6 to 3.1.9 to address
+  Dependabot security alert #1.
+- Resolved the reported Windows/NTFS `safe_join()` vulnerability
+  that could cause a denial of service.
+- Retained exact dependency version pinning to preserve
+  reproducible development and acceptance-testing environments.
+- No unrelated dependencies or application source code changed.
+
+**Validation:**
+
+- Dependency compatibility check passed.
+- Full automated test suite: 464/464 passed.
+- No regression failures introduced.
+
 ## [1.1.0-dev] — 2026-04-09
 
 ### Status
