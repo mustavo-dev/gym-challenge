@@ -16,7 +16,11 @@ from src.gymchallenge.loaders import load_memberships, load_cycles, load_system_
 from src.gymchallenge.membership_store import find_membership_index
 from src.gymchallenge.models import Cycle
 from src.gymchallenge.participant_ops import generate_participant_id
-from src.gymchallenge.participant_store import archive_participant_row, restore_participant_row
+from src.gymchallenge.participant_store import (
+    find_participant_index,
+    archive_participant_row,
+    restore_participant_row,
+)
 from src.gymchallenge.report_service import generate_cycle_report, render_report_csv
 from src.gymchallenge.storage_json import load_list, save_list
 from src.gymchallenge.storage_ops import append_row
@@ -408,114 +412,92 @@ def reports_page():
 @admin_bp.route("/admin/system", methods=["GET", "POST"])
 def system_page():
     """Render and process the admin system page."""
-    action = request.form.get("action", "").strip()
-
-    if action == "reset_dataset":
-        reset_confirmation = request.form.get("reset_confirmation", "").strip()
-
-        if reset_confirmation != "RESET":
-            flash("Dataset reset cancelled. Type RESET exactly to confirm.", "error")
-            return redirect(url_for("admin.system_page"))
-
-        timestamp = datetime.now().astimezone().isoformat()
-
-        save_list(data_path("participants.json"), [])
-        save_list(data_path("memberships.json"), [])
-        save_list(data_path("membership_events.json"), [])
-        save_list(data_path("submissions.json"), [])
-        save_list(data_path("corrections.json"), [])
-        save_list(data_path("cycles.json"), [])
-
-        save_list(
-            data_path("system_events.json"),
-            [
-                {
-                    "event_id": new_system_event_id(),
-                    "event_type": "dataset_reset",
-                    "participant_id": None,
-                    "reason": "system reset via admin UI",
-                    "created_at": timestamp,
-                    "actor": get_admin_actor_name(),
-                }
-            ],
-        )
-
-        flash("Dataset reset successfully.", "success")
-        return redirect(url_for("admin.system_page"))
 
     if request.method == "POST":
-        participant_id = request.form.get("participant_id", "").strip()
         action = request.form.get("action", "").strip()
+
+        if action not in {"archive", "restore"}:
+            flash("Unsupported system action.", "error")
+            return redirect(url_for("admin.system_page"))
+
+        participant_id = request.form.get("participant_id", "").strip()
         confirm_archive = request.form.get("confirm_archive", "").strip()
 
         if not participant_id:
             flash("Participant selection is required.", "error")
             return redirect(url_for("admin.system_page"))
 
+        if action == "archive" and confirm_archive != "yes":
+            flash("Archive cancelled. Confirmation was not accepted.", "error")
+            return redirect(url_for("admin.system_page"))
+
         participant_rows = load_list(data_path("participants.json"))
 
-        if action in {"archive", "restore"}:
-            system_events = load_system_events(
-                load_list(data_path("system_events.json"))
-            )
+        index = find_participant_index(
+            participant_rows,
+            participant_id,
+        )
 
-            validate_archive_consistency(
-                participant_rows=participant_rows,
-                events=system_events,
-                participant_ids=[participant_id],
-            )
+        if index is None:
+            flash("Participant was not found.", "error")
+            return redirect(url_for("admin.system_page"))
+
+        system_events = load_system_events(
+            load_list(data_path("system_events.json"))
+        )
+
+        validate_archive_consistency(
+            participant_rows=participant_rows,
+            events=system_events,
+            participant_ids=[participant_id],
+        )
 
         if action == "archive":
-            if confirm_archive != "yes":
-                flash("Archive cancelled. Confirmation was not accepted.", "error")
-                return redirect(url_for("admin.system_page"))
-
-            changed = archive_participant_row(participant_rows, participant_id)
-            if not changed:
-                flash("Participant was not found.", "error")
-                return redirect(url_for("admin.system_page"))
-
-            append_row(
-                data_path("system_events.json"),
-                {
-                    "event_id": new_system_event_id(),
-                    "event_type": "participant_archived",
-                    "participant_id": participant_id,
-                    "reason": "archived via system page",
-                    "created_at": datetime.now(get_ui_timezone()).isoformat(),
-                    "actor": get_admin_actor_name(),
-                },
+            changed = archive_participant_row(
+                participant_rows,
+                participant_id,
             )
 
-            save_list(data_path("participants.json"), participant_rows)
-
-            flash("Participant archived successfully.", "success")
-            return redirect(url_for("admin.system_page"))
-
-        if action == "restore":
-            changed = restore_participant_row(participant_rows, participant_id)
             if not changed:
-                flash("Participant was not found.", "error")
+                flash("Participant is already archived.", "error")
                 return redirect(url_for("admin.system_page"))
 
-            append_row(
-                data_path("system_events.json"),
-                {
-                    "event_id": new_system_event_id(),
-                    "event_type": "participant_restored",
-                    "participant_id": participant_id,
-                    "reason": "restored via system page",
-                    "created_at": datetime.now(get_ui_timezone()).isoformat(),
-                    "actor": get_admin_actor_name(),
-                },
+            event_type = "participant_archived"
+            reason = "archived via system page"
+            success_message = "Participant archived successfully."
+
+        else:
+            changed = restore_participant_row(
+                participant_rows,
+                participant_id,
             )
 
-            save_list(data_path("participants.json"), participant_rows)
+            if not changed:
+                flash("Participant is already restored.", "error")
+                return redirect(url_for("admin.system_page"))
 
-            flash("Participant restored successfully.", "success")
-            return redirect(url_for("admin.system_page"))
+            event_type = "participant_restored"
+            reason = "restored via system page"
+            success_message = "Participant restored successfully."
 
-        flash("Unsupported system action.", "error")
+        append_row(
+            data_path("system_events.json"),
+            {
+                "event_id": new_system_event_id(),
+                "event_type": event_type,
+                "participant_id": participant_id,
+                "reason": reason,
+                "created_at": datetime.now(get_ui_timezone()).isoformat(),
+                "actor": get_admin_actor_name(),
+            },
+        )
+
+        save_list(
+            data_path("participants.json"),
+            participant_rows,
+        )
+
+        flash(success_message, "success")
         return redirect(url_for("admin.system_page"))
 
     participant_choices = get_all_participant_choices_for_system()
@@ -525,7 +507,6 @@ def system_page():
         page_title="System",
         participant_choices=participant_choices,
     )
-
 
 @admin_bp.get("/admin/history")
 def history_page():

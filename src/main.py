@@ -16,6 +16,7 @@ from src.gymchallenge.cycle_timeline import cycle_status, cycle_overlaps_existin
 from src.gymchallenge.cycle_store import find_cycle_row
 from src.gymchallenge.demo_data_generator import generate_demo_dataset
 from src.gymchallenge.demo_data_service import persist_demo_dataset
+from src.gymchallenge.dataset_reset_service import reset_dataset
 from src.gymchallenge.loaders import load_memberships, load_cycles
 from src.gymchallenge.submission_service import record_submission
 from src.gymchallenge.correction_service import record_correction
@@ -389,6 +390,19 @@ def cmd_system_generate_demo_data(args: argparse.Namespace) -> int:
 
     return 0
 
+def cmd_system_reset_dataset(args: argparse.Namespace) -> int:
+    backup = reset_dataset(
+        confirmation=args.confirm,
+        backup_dir=args.backup_dir,
+        created_at=datetime.now(RUNTIME_TZ),
+        actor=RUNTIME_ADMIN_NAME,
+    )
+
+    print("Dataset reset successfully.")
+    print(f"Pre-reset backup preserved at: {backup}")
+
+    return 0
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="gym-challenge")
 
@@ -423,6 +437,26 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     s_demo.set_defaults(func=cmd_system_generate_demo_data)
+
+    # system reset commands
+    s_reset = system_sub.add_parser(
+        "reset-dataset",
+        help="Back up and reset local runtime data (developer only)",
+    )
+
+    s_reset.add_argument(
+        "--confirm",
+        required=True,
+        help="Type RESET exactly to confirm",
+    )
+
+    s_reset.add_argument(
+        "--backup-dir",
+        required=True,
+        help="New directory for the pre-reset backup",
+    )
+
+    s_reset.set_defaults(func=cmd_system_reset_dataset)
 
     # cycle commands
     p_cycle = sub.add_parser("cycle", help="Manage challenge cycles")

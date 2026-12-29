@@ -209,6 +209,50 @@ validation.
 Demo generation is a developer-only utility and must be excluded from
 customer production releases.
 
+### `system reset-dataset`
+
+Backs up and resets the complete local runtime dataset.
+
+This command is a developer-only maintenance utility intended for
+controlled testing and deliberate clean-start preparation.
+
+Required arguments:
+
+- `--confirm` — Must be exactly `RESET`.
+- `--backup-dir` — New directory for the pre-reset backup.
+
+Example:
+
+```bash
+python3 -m src.main system reset-dataset \
+    --confirm RESET \
+    --backup-dir /tmp/gym-challenge-pre-reset-backup
+```
+
+The application must be stopped before performing a dataset reset.
+
+The reset operation:
+
+- Preserves the original contents of all existing runtime JSON files.
+- Records previously absent files in a backup manifest.
+- Rejects existing backup destinations.
+- Rejects backup destinations within the runtime data directory.
+- Aborts if backup creation fails.
+- Clears runtime records.
+- Reinitializes system history with a dataset reset event.
+- Preserves existing configuration and report exports.
+- Attempts recovery if a reset write fails.
+- Retains the backup if recovery fails.
+
+The reset event records the configured administrative identity and
+gym-local timestamp.
+
+The local JSON implementation is intended for exclusive maintenance
+operations and does not provide a multi-file database transaction.
+
+Dataset reset functionality must be excluded from customer production
+distributions.
+
 ## `correction`
 
 ### `correction add`

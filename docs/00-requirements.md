@@ -249,7 +249,11 @@ Report output must align with operator expectations and remain readable.
 
 The system must support system-level maintenance actions including:
 
-- Dataset reset
+- Developer-only dataset reset through the CLI, requiring explicit
+  confirmation and a recoverable pre-reset backup.
+- Dataset reset must not be accessible through customer-facing
+  administrative interfaces or included in customer production
+  distributions.
 - Participant archive
 - Participant restore
 

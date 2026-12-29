@@ -339,6 +339,69 @@ expected scores.
 
 Repeated reconciliation produced no duplicate events.
 
+## 2026-12-29 — Developer-Only Dataset Reset
+
+### Decision
+
+Retain dataset reset as a developer-only maintenance utility.
+
+Remove the dataset reset action and associated controls from the
+administrative Flask UI.
+
+Expose the shared backend reset service through the development CLI.
+
+### Rationale
+
+Dataset reset was originally introduced to establish clean starting
+conditions for local acceptance trials.
+
+Routine customer administration should preserve historical challenge
+data rather than provide unrestricted dataset destruction capabilities.
+
+Separating reset logic from the interface allows future authorized
+maintenance workflows to reuse the service without duplicating
+business rules.
+
+### Data Protection
+
+- Require exact confirmation.
+- Require a new, isolated backup destination.
+- Preserve original file contents before modifying runtime storage.
+- Record absent runtime files in the backup manifest.
+- Abort when backup creation fails.
+- Attempt recovery after failed reset writes.
+- Retain the backup and report incomplete recovery when necessary.
+- Preserve application configuration and existing exports.
+
+Transactional persistence and concurrent maintenance safeguards will
+be addressed during the hosted transition.
+
+### Archival Action Integrity
+
+Archive and restoration operations must only persist events when
+the participant's archival state actually changes.
+
+Repeated archive and restore requests must not create redundant
+historical events or unnecessary storage writes.
+
+The application must reject archive and restoration operations when
+stored participant state contradicts archival history.
+
+### Validation
+
+- Targeted automated tests: 42 of 42 passed.
+- Full automated regression suite: 404 of 404 passed.
+- Isolated functional verification: 12 of 12 checkpoints passed.
+
+### Production Distribution
+
+Dataset reset modules, CLI commands, and associated controls must
+be excluded from customer production distributions.
+
+Future customer-accessible reset functionality would require an
+explicit product decision and appropriate authorization, recovery,
+and data-retention safeguards.
+
 ## 2026-12-28 — Archive-aware scoring and lifecycle processing
 
 ### Decision

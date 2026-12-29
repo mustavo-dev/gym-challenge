@@ -224,6 +224,9 @@ Before progressing toward hosted deployment, confirm:
 - [ ] Confirm developer-only demo generation modules, CLI commands,
   and demonstration controls are excluded from customer
   production distributions.
+- [ ] Confirm developer-only dataset reset modules, CLI commands, and
+  associated controls are excluded from customer production
+  distributions.
 
 Before production release, also confirm:
 

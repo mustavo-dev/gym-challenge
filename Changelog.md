@@ -178,6 +178,33 @@ and idempotent reconciliation.
 - Exclusion of demo generation capabilities from customer
   production distributions.
 
+#### Dataset Reset and Administrative State Integrity — Repair 04
+
+- Extracted dataset reset behavior into a shared backend service.
+- Added mandatory pre-reset backup creation.
+- Preserved original runtime file contents and missing-file metadata.
+- Added recovery handling for failed reset writes.
+- Added explicit reporting of incomplete recovery.
+- Relocated dataset reset to the developer CLI.
+- Removed administrative UI reset controls and HTTP reset processing.
+- Corrected reset event timestamps to use the configured gym timezone.
+- Preserved application configuration and existing report exports.
+- Made participant archive and restoration operations idempotent.
+- Prevented redundant archival history events.
+- Added regression coverage for archival integrity error handling.
+
+Validation:
+
+- Targeted automated tests: 42 of 42 passed.
+- Full automated regression suite: 404 of 404 passed.
+- Integrated functional verification: 12 of 12 checkpoints passed.
+
+The reset workflow preserved all seven original runtime files
+byte-for-byte before resetting the synthetic dataset.
+
+No duplicate archival events were generated, and the reset event
+remained visible through administrative history.
+
 ## [1.1.0-dev] — 2026-04-09
 
 ### Status
