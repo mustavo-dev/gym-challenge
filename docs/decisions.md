@@ -2,6 +2,12 @@
 
 This document records important architectural and product decisions for gym-challenge.
 
+Entries are historical records of decisions, not a second current specification.
+For current rules see [requirements](requirements.md); for implementation
+and operations see [architecture](architecture.md) and [operations](operations.md).
+Later decisions and approved audit contracts supersede earlier conflicting
+entries. Historical filenames, dates and validation counts remain as recorded.
+
 ## 2026-04-09 — Config-first customer model
 
 ### Decision

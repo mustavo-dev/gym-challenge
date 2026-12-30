@@ -333,6 +333,12 @@ No additional implementation changes were required.
 - Seventy competing HTTP submission requests processed.
 - Zero lost submissions and zero malformed JSON files.
 
+### Documentation Consolidation — 2026-12-30
+
+- Consolidated overlapping requirements, architecture, operations and interface documentation into dedicated references.
+- Preserved historical decisions, audit records and acceptance evidence.
+- No application behavior, runtime data, dependencies or automated tests changed.
+
 ## [1.1.0-dev] — 2026-04-09
 
 ### Status
