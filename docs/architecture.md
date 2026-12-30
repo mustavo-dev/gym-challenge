@@ -24,7 +24,7 @@ CLI (src/main.py)          Flask UI (src/ui/app.py)
 
 The five logical layers are interfaces, application services, domain logic, storage and persistent data. Interfaces parse input, obtain runtime configuration and context, delegate validation/persistence and present results. Application services coordinate domain rules and storage; domain logic must remain independent of UI and CLI. Storage helpers must not redefine business rules.
 
-Customer-specific values stay in instance configuration rather than data files or hardcoded routes/templates. Flask-context configuration helpers live in `src/ui/config.py` (`get_ui_timezone()`, `get_admin_actor_name()`); non-Flask runtime uses `src/gymchallenge/runtime_config.py`. Configuration handling is an area of pending audit remediation, not a guarantee of complete parity.
+Customer-specific values stay in instance configuration rather than data files or hardcoded routes/templates. Flask-context configuration helpers live in `src/ui/config.py` (`get_ui_timezone()`, `get_admin_actor_name()`); non-Flask runtime uses `src/gymchallenge/runtime_config.py`. Both interfaces resolve configuration relative to the repository and share timezone validation. CLI configuration is initialized after argument parsing and before command execution. Flask validates configuration at application startup. Automated tests may supply explicit isolated configuration.
 
 ## Shared backend
 

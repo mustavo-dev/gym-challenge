@@ -4,7 +4,12 @@ import argparse
 
 from datetime import date, datetime, timezone
 
-from src.gymchallenge.runtime_config import get_runtime_timezone, get_runtime_admin_name
+from src.gymchallenge.runtime_config import (
+    get_runtime_timezone,
+    get_runtime_admin_name,
+    load_runtime_config,
+    validate_runtime_timezone,
+)
 from src.gymchallenge.storage_json import load_list
 from src.gymchallenge.data_paths import data_path, exports_path
 from src.gymchallenge.participant_ops import generate_participant_id
@@ -28,8 +33,25 @@ from src.gymchallenge.membership_service import (
     record_membership,
 )
 
-RUNTIME_TZ = get_runtime_timezone()
-RUNTIME_ADMIN_NAME = get_runtime_admin_name()
+RUNTIME_TZ = None
+RUNTIME_ADMIN_NAME = None
+
+
+def _cli_timezone():
+    """Return the initialized or explicitly configured CLI timezone."""
+    if RUNTIME_TZ is not None:
+        return RUNTIME_TZ
+
+    return get_runtime_timezone()
+
+
+def _cli_admin_name():
+    """Return the initialized or configured administrative identity."""
+    if RUNTIME_ADMIN_NAME is not None:
+        return RUNTIME_ADMIN_NAME
+
+    return get_runtime_admin_name()
+
 
 def parse_date(s: str) -> date:
     return date.fromisoformat(s)
@@ -41,8 +63,8 @@ def cmd_report(args: argparse.Namespace) -> int:
 
     result = generate_cycle_report(
         cycle_id=cycle_id,
-        as_of=datetime.now(RUNTIME_TZ),
-        tz=RUNTIME_TZ,
+        as_of=datetime.now(_cli_timezone()),
+        tz=_cli_timezone(),
         include_inactive=include_inactive,
     )
 
@@ -82,7 +104,7 @@ def cmd_participant_add(args: argparse.Namespace) -> int:
         "participant_id": participant_id,
         "first_name": first,
         "last_name": last,
-        "created_at": datetime.now(RUNTIME_TZ).isoformat(),
+        "created_at": datetime.now(_cli_timezone()).isoformat(),
     }
 
     append_row(path, row)
@@ -98,8 +120,8 @@ def cmd_membership_add(args: argparse.Namespace) -> int:
         row = record_membership(
             cycle_id=cycle_id,
             participant_id=participant_id,
-            joined_at=datetime.now(RUNTIME_TZ),
-            tz=RUNTIME_TZ,
+            joined_at=datetime.now(_cli_timezone()),
+            tz=_cli_timezone(),
         )
 
     except MembershipEnrollmentError as exc:
@@ -125,7 +147,7 @@ def cmd_submission_add(args: argparse.Namespace) -> int:
     participant_id = args.participant_id.strip()
     points = int(args.points)
 
-    as_of = datetime.now(RUNTIME_TZ)
+    as_of = datetime.now(_cli_timezone())
 
     if args.submitted_at:
         submitted_at = datetime.fromisoformat(args.submitted_at)
@@ -163,7 +185,7 @@ def cmd_submission_add(args: argparse.Namespace) -> int:
         submitted_at=submitted_at,
         memberships=memberships,
         cycles=cycles,
-        tz=RUNTIME_TZ,
+        tz=_cli_timezone(),
         source="manual",
     )
 
@@ -181,7 +203,7 @@ def cmd_submission_add(args: argparse.Namespace) -> int:
     reconcile_cycle_lifecycle(
         cycle=cycle,
         as_of=as_of,
-        tz=RUNTIME_TZ,
+        tz=_cli_timezone(),
     )
 
     return 0
@@ -193,7 +215,7 @@ def cmd_correction_add(args: argparse.Namespace) -> int:
     points = int(args.points)
     reason = args.reason.strip()
 
-    created_at = datetime.now(RUNTIME_TZ)
+    created_at = datetime.now(_cli_timezone())
 
     memberships = load_memberships(load_list(data_path("memberships.json")))
     cycles = load_cycles(load_list(data_path("cycles.json")))
@@ -207,8 +229,8 @@ def cmd_correction_add(args: argparse.Namespace) -> int:
         created_at=created_at,
         memberships=memberships,
         cycles=cycles,
-        tz=RUNTIME_TZ,
-        admin=RUNTIME_ADMIN_NAME,
+        tz=_cli_timezone(),
+        admin=_cli_admin_name(),
     )
 
     print(f"Added correction: {row['correction_id']} participant={participant_id} day={row['score_day']} points={points}")
@@ -221,9 +243,9 @@ def cmd_membership_reactivate(args: argparse.Namespace) -> int:
         event_type="manual_reactivate",
         effective_score_day=date.fromisoformat(args.effective_day),
         reason=args.reason,
-        as_of=datetime.now(RUNTIME_TZ),
-        tz=RUNTIME_TZ,
-        actor=RUNTIME_ADMIN_NAME,
+        as_of=datetime.now(_cli_timezone()),
+        tz=_cli_timezone(),
+        actor=_cli_admin_name(),
     )
 
     print(
@@ -243,9 +265,9 @@ def cmd_membership_deactivate(args: argparse.Namespace) -> int:
         event_type="manual_inactive",
         effective_score_day=date.fromisoformat(args.effective_day),
         reason=args.reason,
-        as_of=datetime.now(RUNTIME_TZ),
-        tz=RUNTIME_TZ,
-        actor=RUNTIME_ADMIN_NAME,
+        as_of=datetime.now(_cli_timezone()),
+        tz=_cli_timezone(),
+        actor=_cli_admin_name(),
     )
 
     print(
@@ -271,15 +293,15 @@ def cmd_system_reconcile_lifecycle(args: argparse.Namespace) -> int:
     if cycle is None:
         raise ValueError("Cycle not found")
 
-    as_of = datetime.now(RUNTIME_TZ)
+    as_of = datetime.now(_cli_timezone())
 
-    if cycle_status(cycle, as_of, RUNTIME_TZ) == "planned":
+    if cycle_status(cycle, as_of, _cli_timezone()) == "planned":
         raise ValueError("Cycle has not started")
 
     written = reconcile_cycle_lifecycle(
         cycle=cycle,
         as_of=as_of,
-        tz=RUNTIME_TZ,
+        tz=_cli_timezone(),
     )
 
     print(
@@ -295,8 +317,8 @@ def cmd_cycle_create(args: argparse.Namespace) -> int:
         year=args.year,
         start_day=args.start_day,
         end_day=args.end_day,
-        created_at=datetime.now(RUNTIME_TZ),
-        tz=RUNTIME_TZ,
+        created_at=datetime.now(_cli_timezone()),
+        tz=_cli_timezone(),
     )
 
     print(
@@ -314,11 +336,11 @@ def cmd_cycle_list(args: argparse.Namespace) -> int:
         return 0
 
     cycles = load_cycles(rows)
-    now = datetime.now(RUNTIME_TZ)
+    now = datetime.now(_cli_timezone())
 
     print("Cycles:")
     for cycle in cycles:
-        status = cycle_status(cycle, now, RUNTIME_TZ)
+        status = cycle_status(cycle, now, _cli_timezone())
         print(
             f"- {cycle.cycle_id} | {cycle.name} | "
             f"{cycle.start_day.isoformat()}..{cycle.end_day.isoformat()} | {status}"
@@ -336,10 +358,10 @@ def cmd_cycle_show(args: argparse.Namespace) -> int:
         raise ValueError(f"cycle not found: {cycle_id}")
 
     cycle = load_cycles([row])[0]
-    now = datetime.now(RUNTIME_TZ)
-    status = cycle_status(cycle, now, RUNTIME_TZ)
-    window_start = cycle_window_start(cycle, RUNTIME_TZ)
-    window_end = cycle_window_end(cycle, RUNTIME_TZ)
+    now = datetime.now(_cli_timezone())
+    status = cycle_status(cycle, now, _cli_timezone())
+    window_start = cycle_window_start(cycle, _cli_timezone())
+    window_end = cycle_window_end(cycle, _cli_timezone())
 
     memberships_rows = load_list(data_path("memberships.json"))
     submissions_rows = load_list(data_path("submissions.json"))
@@ -377,7 +399,7 @@ def cmd_system_generate_demo_data(args: argparse.Namespace) -> int:
         to_day=date.fromisoformat(args.to_day),
         seed=args.seed,
         miss_rate=args.miss_rate,
-        tz=RUNTIME_TZ,
+        tz=_cli_timezone(),
     )
 
     destination = persist_demo_dataset(
@@ -396,8 +418,8 @@ def cmd_system_reset_dataset(args: argparse.Namespace) -> int:
     backup = reset_dataset(
         confirmation=args.confirm,
         backup_dir=args.backup_dir,
-        created_at=datetime.now(RUNTIME_TZ),
-        actor=RUNTIME_ADMIN_NAME,
+        created_at=datetime.now(_cli_timezone()),
+        actor=_cli_admin_name(),
     )
 
     print("Dataset reset successfully.")
@@ -543,9 +565,33 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main() -> int:
+    global RUNTIME_TZ, RUNTIME_ADMIN_NAME
+
     parser = build_parser()
     args = parser.parse_args()
-    return args.func(args)
+
+    config_values = load_runtime_config()
+
+    runtime_tz = validate_runtime_timezone(
+        config_values.get("GYM_TIMEZONE")
+    )
+
+    runtime_admin_name = config_values.get(
+        "ADMIN_NAME",
+        "Admin",
+    )
+
+    previous_tz = RUNTIME_TZ
+    previous_admin_name = RUNTIME_ADMIN_NAME
+
+    RUNTIME_TZ = runtime_tz
+    RUNTIME_ADMIN_NAME = runtime_admin_name
+
+    try:
+        return args.func(args)
+    finally:
+        RUNTIME_TZ = previous_tz
+        RUNTIME_ADMIN_NAME = previous_admin_name
 
 
 if __name__ == "__main__":

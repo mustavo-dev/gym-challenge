@@ -15,6 +15,8 @@ from src.gymchallenge.storage_json import load_list
 BERLIN = ZoneInfo("Europe/Berlin")
 
 
+@patch("src.main.RUNTIME_TZ", ZoneInfo("Europe/Berlin"))
+@patch("src.main.RUNTIME_ADMIN_NAME", "Test Admin")
 class TestCLIDemoData(unittest.TestCase):
 
     def setUp(self):

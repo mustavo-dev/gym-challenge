@@ -42,7 +42,7 @@ class TestCycleService(unittest.TestCase):
 
         save_list(self.root / "cycles.json", [])
 
-        self.app = create_app()
+        self.app = create_app(test_config={"GYM_TIMEZONE": "UTC", "TESTING": True})
         self.app.config["TESTING"] = True
         self.app.config["GYM_TIMEZONE"] = "Europe/Berlin"
 

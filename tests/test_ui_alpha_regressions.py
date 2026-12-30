@@ -40,7 +40,7 @@ class UiAlphaRegressionTests(unittest.TestCase):
     """Regression coverage for Flask request paths exposed by alpha."""
 
     def setUp(self) -> None:
-        self.app = create_app()
+        self.app = create_app(test_config={"GYM_TIMEZONE": "UTC", "TESTING": True})
         self.app.config["TESTING"] = True
         self.client = self.app.test_client()
 

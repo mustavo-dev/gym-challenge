@@ -12,7 +12,7 @@ from src.ui.app import create_app
 
 class TestUISystem(unittest.TestCase):
     def setUp(self):
-        self.app = create_app()
+        self.app = create_app(test_config={"GYM_TIMEZONE": "UTC", "TESTING": True})
         self.app.config["TESTING"] = True
         self.client = self.app.test_client()
 

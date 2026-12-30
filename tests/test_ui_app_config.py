@@ -9,7 +9,7 @@ class UiAppConfigTests(unittest.TestCase):
     """Small config-groundwork tests for the Flask UI app."""
 
     def test_home_uses_configured_challenge_name_in_base_template(self) -> None:
-        app = create_app()
+        app = create_app(test_config={"GYM_TIMEZONE": "UTC", "TESTING": True})
         app.config["TESTING"] = True
         app.config["CHALLENGE_NAME"] = "Test Challenge"
 
@@ -21,7 +21,7 @@ class UiAppConfigTests(unittest.TestCase):
         self.assertIn("<h1>Test Challenge</h1>", html)
 
     def test_home_title_uses_configured_challenge_name(self) -> None:
-        app = create_app()
+        app = create_app(test_config={"GYM_TIMEZONE": "UTC", "TESTING": True})
         app.config["TESTING"] = True
         app.config["CHALLENGE_NAME"] = "Test Challenge"
 
@@ -43,6 +43,7 @@ class UiAppConfigTests(unittest.TestCase):
             config_path = os.path.join(instance_dir, "config.py")
             with open(config_path, "w", encoding="utf-8") as handle:
                 handle.write('CHALLENGE_NAME = "Instance Challenge"\n')
+                handle.write('GYM_TIMEZONE = "UTC"\n')
 
             app = create_app(instance_path=instance_dir)
             app.config["TESTING"] = True
@@ -85,15 +86,17 @@ class UiAppConfigTests(unittest.TestCase):
             instance_dir = os.path.join(tmpdir, "instance")
             os.makedirs(instance_dir, exist_ok=True)
 
-            app = create_app(instance_path=instance_dir)
-            app.config["TESTING"] = True
+            app = create_app(
+                instance_path=instance_dir,
+                test_config={"GYM_TIMEZONE": "UTC", "TESTING": True},
+            )
 
             self.assertEqual(app.config["GYM_NAME"], "Default Gym")
             self.assertEqual(app.config["ADMIN_NAME"], "Admin")
             self.assertEqual(app.config["GYM_TIMEZONE"], "UTC")
 
     def test_admin_dashboard_shows_configured_gym_name(self) -> None:
-        app = create_app()
+        app = create_app(test_config={"GYM_TIMEZONE": "UTC", "TESTING": True})
         app.config["TESTING"] = True
         app.config["GYM_NAME"] = "Test Gym"
 
@@ -105,7 +108,7 @@ class UiAppConfigTests(unittest.TestCase):
         self.assertIn("Gym: Test Gym", html)
 
     def test_admin_dashboard_shows_configured_admin_name(self) -> None:
-        app = create_app()
+        app = create_app(test_config={"GYM_TIMEZONE": "UTC", "TESTING": True})
         app.config["TESTING"] = True
         app.config["ADMIN_NAME"] = "Jayme"
 
@@ -117,7 +120,7 @@ class UiAppConfigTests(unittest.TestCase):
         self.assertIn("Admin: Jayme", html)
 
     def test_reports_page_shows_configured_admin_name(self) -> None:
-        app = create_app()
+        app = create_app(test_config={"GYM_TIMEZONE": "UTC", "TESTING": True})
         app.config["TESTING"] = True
         app.config["ADMIN_NAME"] = "Jayme"
 
@@ -139,6 +142,7 @@ class UiAppConfigTests(unittest.TestCase):
             config_path = os.path.join(instance_dir, "config.py")
             with open(config_path, "w", encoding="utf-8") as handle:
                 handle.write('SECRET_KEY = "instance-secret-key"\n')
+                handle.write('GYM_TIMEZONE = "UTC"\n')
 
             app = create_app(instance_path=instance_dir)
             app.config["TESTING"] = True
@@ -157,6 +161,7 @@ class UiAppConfigTests(unittest.TestCase):
             config_path = os.path.join(instance_dir, "config.py")
             with open(config_path, "w", encoding="utf-8") as handle:
                 handle.write('SECRET_KEY = "instance-secret-key"\n')
+                handle.write('GYM_TIMEZONE = "UTC"\n')
 
             with patch.dict(os.environ, {"SECRET_KEY": "env-secret-key"}, clear=False):
                 app = create_app(instance_path=instance_dir)

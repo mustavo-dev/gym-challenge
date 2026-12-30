@@ -21,6 +21,8 @@ TEST_CYCLE = Cycle(
     created_at=datetime(2026, 3, 1, 19, 00, tzinfo=BERLIN),
 )
 
+@patch("src.main.RUNTIME_TZ", ZoneInfo("Europe/Berlin"))
+@patch("src.main.RUNTIME_ADMIN_NAME", "Test Admin")
 class CliSubmissionTests(unittest.TestCase):
     def setUp(self) -> None:
         lifecycle_patch = patch(

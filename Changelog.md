@@ -350,6 +350,17 @@ No additional implementation changes were required.
 - Full automated test suite: 481/481 passed.
 - No production code changes required.
 
+### Runtime Configuration and Timezone Consistency — AUD-005
+
+- Centralized runtime configuration resolution and timezone validation.
+- Removed implicit UTC fallback and rejected invalid configuration.
+- Preserved CLI help access without private configuration.
+- Added timezone and gym-local time visibility to the admin dashboard
+  and participant submission page.
+- Removed automated test dependencies on private configuration.
+- Full automated test suite: 490/490 passed in both the normal
+  repository and an isolated environment without private configuration.
+
 ## [1.1.0-dev] — 2026-04-09
 
 ### Status

@@ -34,7 +34,7 @@ remain deferred.
 | AUD-002 | Local concurrent-request mitigation | Local mitigation complete |
 | AUD-003 | Updated 14-day acceptance trial plan | Pending |
 | AUD-004 | Membership status display regression coverage | Resolved |
-| AUD-005 | Runtime configuration and timezone consistency | Pending |
+| AUD-005 | Runtime configuration and timezone consistency | Resolved |
 | AUD-006 | Submission persistence and response integrity | Pending |
 | AUD-007 | Archival integrity recovery and validation | Pending |
 | AUD-008 | Backend enforcement of archival restrictions | Pending |
@@ -267,6 +267,40 @@ remain deferred to the hosted transition.
   application copy produced all 10 expected assertion failures,
   including seven historical replay subtest failures.
 - The original application source and runtime data remained untouched.
+
+### AUD-005 — Runtime Configuration and Timezone Consistency
+
+**Completed:** 2026-12-30
+
+**Status:** Resolved
+
+#### Implementation
+
+- Centralized repository-relative runtime configuration loading.
+- Required explicit, valid IANA timezone configuration.
+- Removed silent UTC fallback behavior.
+- Validated Flask configuration before application startup.
+- Initialized CLI configuration after argument parsing and before
+  command execution, preserving help access without configuration.
+- Added configured timezone and gym-local time visibility to the
+  administrative dashboard and participant submission page.
+- Migrated configuration-dependent tests to explicit test fixtures.
+- Added nine configuration integration regression tests.
+
+#### Validation
+
+- Targeted regression suite: 63/63 passed.
+- Full automated test suite: 490/490 passed.
+- Isolated full automated test suite without private configuration:
+  490/490 passed.
+- CLI configuration remained consistent across working directories.
+- Missing and invalid configuration was rejected.
+- CLI help remained available without private configuration.
+- Live browser verification confirmed timezone and local time
+  visibility on both applicable pages.
+
+Presentation refinement of the displayed timezone and time is
+deferred to future UI refinement work.
 
 ## Final Acceptance Readiness
 

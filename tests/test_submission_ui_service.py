@@ -58,7 +58,7 @@ class SubmissionUiServiceTests(unittest.TestCase):
             source="ui",
         )
 
-        app = create_app()
+        app = create_app(test_config={"GYM_TIMEZONE": "UTC", "TESTING": True})
         app.config["TESTING"] = True
         app.config["GYM_TIMEZONE"] = "Europe/Berlin"
 
@@ -95,7 +95,7 @@ class SubmissionUiServiceTests(unittest.TestCase):
             source="ui",
         )
 
-        app = create_app()
+        app = create_app(test_config={"GYM_TIMEZONE": "UTC", "TESTING": True})
         app.config["TESTING"] = True
         app.config["GYM_TIMEZONE"] = "Europe/Berlin"
 

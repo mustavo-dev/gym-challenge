@@ -1,38 +1,86 @@
-"""Shared runtime configuration helpers for non-Flask code."""
+"""Shared runtime configuration loading and validation."""
 
 from __future__ import annotations
 
 import os
 from runpy import run_path
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from . import data_paths
 
 
-def get_runtime_timezone(instance_path: str | None = None) -> ZoneInfo:
-    """Return the configured runtime timezone from instance/config.py or UTC by default."""
-    tz_name = "UTC"
+class RuntimeConfigurationError(ValueError):
+    """Runtime configuration is missing or invalid."""
 
-    if instance_path is None:
-        instance_path = os.path.join(os.getcwd(), "instance")
 
-    config_path = os.path.join(instance_path, "config.py")
+def resolve_instance_path(instance_path: str | None = None) -> str:
+    """Resolve the default instance directory relative to the repository."""
+    if instance_path is not None:
+        return os.path.abspath(instance_path)
 
-    if os.path.exists(config_path):
-        config_values = run_path(config_path)
-        tz_name = config_values.get("GYM_TIMEZONE", tz_name)
+    return os.path.join(data_paths.repo_root(), "instance")
 
-    return ZoneInfo(tz_name)
 
-def get_runtime_admin_name(instance_path: str | None = None) -> str:
-    """Return the configured admin name from instance/config.py or Admin by default."""
-    admin_name = "Admin"
+def load_runtime_config(
+    instance_path: str | None = None,
+) -> dict:
+    """Load runtime configuration from the resolved instance directory."""
+    config_path = os.path.join(
+        resolve_instance_path(instance_path),
+        "config.py",
+    )
 
-    if instance_path is None:
-        instance_path = os.path.join(os.getcwd(), "instance")
+    if not os.path.isfile(config_path):
+        raise RuntimeConfigurationError(
+            f"Runtime configuration not found: {config_path}. "
+            "Create instance/config.py using config.example.py "
+            "and configure GYM_TIMEZONE explicitly."
+        )
 
-    config_path = os.path.join(instance_path, "config.py")
+    try:
+        return run_path(config_path)
+    except Exception as exc:
+        raise RuntimeConfigurationError(
+            f"Unable to load runtime configuration from {config_path} "
+            f"({type(exc).__name__}). Review the configuration file."
+        ) from None
 
-    if os.path.exists(config_path):
-        config_values = run_path(config_path)
-        admin_name = config_values.get("ADMIN_NAME", admin_name)
 
-    return admin_name
+def validate_runtime_timezone(
+    tz_name: object,
+) -> ZoneInfo:
+    """Require an explicitly configured, valid IANA timezone."""
+    if not isinstance(tz_name, str) or not tz_name.strip():
+        raise RuntimeConfigurationError(
+            "GYM_TIMEZONE must be explicitly configured in "
+            "instance/config.py using a valid IANA timezone, "
+            "such as Europe/Berlin, America/New_York, or UTC."
+        )
+
+    try:
+        return ZoneInfo(tz_name)
+    except (ZoneInfoNotFoundError, ValueError):
+        raise RuntimeConfigurationError(
+            "GYM_TIMEZONE is invalid. Configure a valid IANA "
+            "timezone in instance/config.py."
+        ) from None
+
+
+def get_runtime_timezone(
+    instance_path: str | None = None,
+) -> ZoneInfo:
+    """Return the validated configured runtime timezone."""
+    config_values = load_runtime_config(instance_path)
+
+    return validate_runtime_timezone(
+        config_values.get("GYM_TIMEZONE")
+    )
+
+
+def get_runtime_admin_name(
+    instance_path: str | None = None,
+) -> str:
+    """Return the configured administrative identity."""
+    config_values = load_runtime_config(instance_path)
+
+    return config_values.get("ADMIN_NAME", "Admin")

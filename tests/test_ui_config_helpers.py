@@ -9,7 +9,7 @@ class UiConfigHelperTests(unittest.TestCase):
     """Small tests for config-driven UI helpers."""
 
     def test_get_ui_timezone_uses_configured_gym_timezone(self) -> None:
-        app = create_app()
+        app = create_app(test_config={"GYM_TIMEZONE": "UTC", "TESTING": True})
         app.config["TESTING"] = True
         app.config["GYM_TIMEZONE"] = "America/New_York"
 
@@ -21,7 +21,7 @@ class UiConfigHelperTests(unittest.TestCase):
         self.assertEqual(str(tz), "America/New_York")
 
     def test_get_admin_actor_name_uses_configured_admin_name(self) -> None:
-        app = create_app()
+        app = create_app(test_config={"GYM_TIMEZONE": "UTC", "TESTING": True})
         app.config["TESTING"] = True
         app.config["ADMIN_NAME"] = "Jayme"
 

@@ -19,6 +19,8 @@ BERLIN = ZoneInfo("Europe/Berlin")
 RESET_AT = datetime(2026, 12, 29, 10, 0, tzinfo=BERLIN)
 
 
+@patch("src.main.RUNTIME_TZ", ZoneInfo("Europe/Berlin"))
+@patch("src.main.RUNTIME_ADMIN_NAME", "Test Admin")
 class TestCLIDatasetReset(unittest.TestCase):
 
     def setUp(self):

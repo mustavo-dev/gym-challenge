@@ -82,7 +82,7 @@ class TestMembershipService(unittest.TestCase):
         save_list(self.root / "memberships.json", [])
         save_list(self.root / "system_events.json", [])
 
-        self.app = create_app()
+        self.app = create_app(test_config={"GYM_TIMEZONE": "UTC", "TESTING": True})
         self.app.config["TESTING"] = True
         self.app.config["GYM_TIMEZONE"] = "Europe/Berlin"
 

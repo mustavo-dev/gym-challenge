@@ -23,7 +23,7 @@ If `instance/config.py` does not already exist, copy `instance/config.example.py
 | `GYM_TIMEZONE` | Scoring, lifecycle, eligibility, report cutoffs, runtime and displayed timestamps; valid IANA timezone, e.g. Europe/Berlin or America/New_York |
 | `SECRET_KEY` | Flask session/flash signing secret |
 
-The development timezone default is UTC; configure the correct gym timezone explicitly. Generate a unique local secret rather than using the example placeholder, e.g. `python -c 'import secrets; print(secrets.token_hex(32))'`. Keep the actual secret private.
+All application instances must explicitly configure a valid IANA gym timezone. There is no implicit UTC fallback. Explicitly configuring UTC remains supported. Generate a unique local secret rather than using the example placeholder, e.g. `python -c 'import secrets; print(secrets.token_hex(32))'`. Keep the actual secret private.
 
 Secret precedence in the current app: environment `SECRET_KEY`, instance configuration, then built-in development fallback. The fallback is suitable only for isolated development/testing; separate production startup enforcement is pending. Hosted production must reject missing, blank or development-fallback secrets; environment-provided secrets are preferred. A secret is not a substitute for authentication or authorization.
 

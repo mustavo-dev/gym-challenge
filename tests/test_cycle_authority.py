@@ -188,7 +188,7 @@ class TestCycleAuthority(unittest.TestCase):
         mock_reconcile.assert_not_called()
 
     def test_ui_rejects_ambiguous_get_and_post_requests(self):
-        app = create_app()
+        app = create_app(test_config={"GYM_TIMEZONE": "UTC", "TESTING": True})
         app.config["TESTING"] = True
         app.config["GYM_TIMEZONE"] = "Europe/Berlin"
 

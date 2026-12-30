@@ -11,6 +11,8 @@ from src.gymchallenge.report_service import ReportPeriod, ReportResult
 
 BERLIN = ZoneInfo("Europe/Berlin")
 
+@patch("src.main.RUNTIME_TZ", ZoneInfo("Europe/Berlin"))
+@patch("src.main.RUNTIME_ADMIN_NAME", "Test Admin")
 class CLIReportTests(unittest.TestCase):
     def test_report_requires_cycle_id(self):
         parser = build_parser()

@@ -6,7 +6,7 @@ This document owns the functional and business rules for gym-challenge. See [arc
 
 The application must support recurring challenge cycles, participants, enrollment, daily submissions, missed-day scoring, membership lifecycle, corrections, leaderboards, archive/restore and administrative history. Normal customer interaction is UI-first. The CLI is for the developer/owner.
 
-Customer identity, admin identity, challenge identity, timezone and application secrets must be configurable without customer-specific code or data rewrites. All time-dependent rules use the configured gym timezone.
+Customer identity, admin identity, challenge identity, timezone and application secrets must be configurable without customer-specific code or data rewrites. All time-dependent rules use the configured gym timezone. Missing, blank or invalid timezone configuration must prevent normal application operations. The participant submission page and admin dashboard must display the configured timezone and gym-local time.
 
 ## Score days and scoring
 

@@ -4,7 +4,7 @@ Participant and administrator workflows for the current local validation build. 
 
 ## Participant: submit a daily score
 
-Open `/submit` on the running application.
+Open `/submit` on the running application. Check the displayed gym timezone and gym-local time before submitting. The displayed time reflects the most recent page load.
 
 1. Select your name from the eligible participants.
 2. Enter your daily points and submit during the scoring window.

@@ -55,7 +55,11 @@ class TestMembershipDisplayIntegration(unittest.TestCase):
         self.addCleanup(path_patch.stop)
 
         self.app = create_app(
-            instance_path=str(instance_dir)
+            instance_path=str(instance_dir),
+            test_config={
+                "GYM_TIMEZONE": "Europe/Berlin",
+                "TESTING": True,
+            },
         )
 
         self.app.config.update(

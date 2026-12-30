@@ -3,6 +3,9 @@
 {% block content %}
 <h2>Submit Daily Score</h2>
 
+<p>Gym Timezone: {{ gym_timezone }}</p>
+<p>Gym Local Time (at page load): {{ gym_local_time }}</p>
+
 {% if submit_message %}
   <p><strong>{{ submit_message }}</strong></p>
 {% endif %}
