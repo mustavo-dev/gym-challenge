@@ -264,6 +264,27 @@ Corrections change daily points only. They do not establish
 participation, reset missed-day streaks, or independently trigger
 membership lifecycle transitions.
 
+#### Correction Provenance in Derived Daily Scores
+
+The scoring engine maintains correction provenance within its
+derived `DailyScore` representation.
+
+The derived representation contains:
+
+- `points` — Applicable daily score after correction precedence.
+- `participated` — Whether genuine participation occurred.
+- `corrected` — Whether an administrative correction was applied.
+
+The `corrected` field distinguishes explicit administrative
+corrections from ordinary base scoring and missed-day penalties.
+
+Correction provenance allows eligible inactive score days to
+contribute corrected points without modifying participation
+or membership lifecycle state.
+
+The derived representation is not a persisted record and does
+not introduce a new JSON storage field.
+
 ### Notes
 
 - Corrections are administrative replacement scores, not additional points.

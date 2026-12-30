@@ -169,6 +169,18 @@ a participated day or prevent automatic inactivity.
 
 Corrections must not be used to award bonus points or extra credit.
 
+Administrators may correct eligible, completed score days
+during periods of membership inactivity.
+
+The corrected points contribute to the participant's leaderboard
+total without reactivating the membership or changing historical
+participation records.
+
+If the participant remains inactive, the corrected total is
+available when generating an inactive-inclusive leaderboard.
+
+Uncorrected inactive score days do not incur missed-day penalties.
+
 ## Administrative Display Ordering
 
 Submission and history views default to newest-first chronological

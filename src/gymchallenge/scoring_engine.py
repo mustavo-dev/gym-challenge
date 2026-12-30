@@ -8,7 +8,12 @@ from dataclasses import dataclass
 from .archive_timeline import ArchiveTimeline
 from .correction_ops import correction_timestamp_utc
 from .models import Submission, Membership, Correction, MembershipEvent
-from .scoring_time import score_day_for_timestamp, last_completed_score_day
+from .scoring_time import(
+    first_eligible_score_day,
+    last_completed_score_day,
+    last_eligible_score_day,
+    score_day_for_timestamp,
+)
 from .cycle_rules import score_day_in_cycle
 from .membership_timeline import build_active_day_map
 
@@ -16,6 +21,7 @@ from .membership_timeline import build_active_day_map
 class DailyScore:
     points: int
     participated: bool
+    corrected: bool = False
 
 def _date_range(start: date, end: date) -> List[date]:
     days = []
@@ -37,77 +43,77 @@ def compute_daily_scores(
     pending_score_day: date | None = None,
     archive_timelines: dict[str, ArchiveTimeline] | None = None,
 ) -> Dict[str, Dict[date, DailyScore]]:
-    """
-    Return:
-      {
-        participant_id: {
-            score_day: points,
-            ...
-        }
-      }
-    """
-    # 1) Build list of score days for the cycle
+    """Build daily scores while preserving participation and correction state."""
     score_days = _date_range(cycle_start, cycle_end)
 
-    # 2) Initialize daily scores with applicable missed-day penalties
     archive_timelines = archive_timelines or {}
     result: Dict[str, Dict[date, DailyScore]] = {}
 
+    # Initialize each score day with its applicable base points.
     for pid in participant_ids:
         result[pid] = {}
         timeline = archive_timelines.get(pid)
 
-        for d in score_days:
+        for score_day in score_days:
             archive_exempt = (
                 timeline is not None
-                and timeline.is_exempt_on(d, tz)
+                and timeline.is_exempt_on(score_day, tz)
             )
 
-            if d == pending_score_day or archive_exempt:
+            if score_day == pending_score_day or archive_exempt:
                 points = 0
             else:
                 points = missing_points
 
-            result[pid][d] = DailyScore(
+            result[pid][score_day] = DailyScore(
                 points=points,
                 participated=False,
             )
 
-    # 3) Overlay valid submissions onto the grid
-    # Sort submissions by submitted_at ascending so earliest appear first.
-    submissions_sorted = sorted(submissions, key=lambda s: s.submitted_at)
+    # Overlay the earliest valid submission for each participant
+    # and score day.
+    submissions_sorted = sorted(
+        submissions,
+        key=lambda submission: submission.submitted_at,
+    )
 
-    # Track which (participant_id, score_day) pairs we've already applied from submissions.
     seen: set[tuple[str, date]] = set()
 
-    for sub in submissions_sorted:
-        # ignore submissions for participants we aren't scoring
-        if sub.participant_id not in result:
+    for submission in submissions_sorted:
+        if submission.participant_id not in result:
             continue
 
-        sd = score_day_for_timestamp(sub.submitted_at, tz)
-        # ignore invalid window timestamps
-        if sd is None:
+        score_day = score_day_for_timestamp(
+            submission.submitted_at,
+            tz,
+        )
+
+        if score_day is None:
             continue
 
-        # ignore submissions outside the cycle score-day range
-        if not score_day_in_cycle(sd, cycle_start, cycle_end):
+        if not score_day_in_cycle(
+            score_day,
+            cycle_start,
+            cycle_end,
+        ):
             continue
 
-        key = (sub.participant_id, sd)
+        key = (submission.participant_id, score_day)
+
         if key in seen:
-            # we've already applied an earlier submission for this participant+day
             continue
 
-        # apply the earliest submission for this participant+score_day
-        result[sub.participant_id][sd] = DailyScore(points=sub.points, participated=True)
+        result[submission.participant_id][score_day] = DailyScore(
+            points=submission.points,
+            participated=True,
+        )
+
         seen.add(key)
 
-    # 4) Apply corrections (points only; does NOT change participated)
+    # Apply corrections independently of participation.
+    # Chronological precedence is based on actual creation instants.
+    # Stable sorting preserves append order for identical timestamps.
     if corrections:
-        # Latest correction wins => sort by created_at ascending and overwrite as we go
-        # Sort by actual creation instant. Stable sorting preserves
-        # append order when correction timestamps are identical.
         corrections_sorted = sorted(
             corrections,
             key=lambda correction: correction_timestamp_utc(
@@ -115,26 +121,32 @@ def compute_daily_scores(
             ),
         )
 
-        for corr in corrections_sorted:
-            if corr.participant_id not in result:
+        for correction in corrections_sorted:
+            if correction.participant_id not in result:
                 continue
 
-            if not score_day_in_cycle(corr.score_day, cycle_start, cycle_end):
+            if not score_day_in_cycle(
+                correction.score_day,
+                cycle_start,
+                cycle_end,
+            ):
                 continue
 
-            existing = result[corr.participant_id].get(corr.score_day)
-            if existing is None:
-                # if the day isn't present for some reason, create an entry as non-participated
-                result[corr.participant_id][corr.score_day] = DailyScore(
-                    points=corr.new_points,
-                    participated=False,
-                )
-            else:
-                # override points, keep participated flag unchanged
-                result[corr.participant_id][corr.score_day] = DailyScore(
-                    points=corr.new_points,
-                    participated=existing.participated,
-                )
+            existing = result[correction.participant_id].get(
+                correction.score_day
+            )
+
+            result[correction.participant_id][
+                correction.score_day
+            ] = DailyScore(
+                points=correction.new_points,
+                participated=(
+                    existing.participated
+                    if existing is not None
+                    else False
+                ),
+                corrected=True,
+            )
 
     return result
 
@@ -245,80 +257,120 @@ def build_leaderboard(
     include_inactive: bool = True,
 ) -> List[tuple[str, int]]:
     """
-    Build a leaderboard: list of (participant_id, total_points) sorted by total desc,
-    then participant_id asc for deterministic ties.
+    Build a leaderboard using historical membership eligibility,
+    lifecycle state, participation, and administrative corrections.
 
     Rules:
-    - If include_inactive is False: omit members where active_in_cycle is False.
-    - If include_inactive is True: include everyone, but for inactive members only count
-      days strictly before inactive_effective_score_day (exclude day D and beyond).
-    - Active members count all days in [from_day, to_day].
+    - Exclude currently inactive members when include_inactive is False.
+    - Exclude score days outside historical membership eligibility.
+    - Count daily points for eligible active score days.
+    - Count explicit corrections for eligible inactive score days.
+    - Uncorrected inactive score days contribute zero points.
+    - Corrections do not establish participation or reactivation.
+    - Sort by total points descending, then participant ID ascending.
     """
-    # 1) Determine which members are included
     included: List[Membership] = []
-    for m in memberships:
-        if not include_inactive and not m.active_in_cycle:
-            continue
-        included.append(m)
 
-    # 2) Sum points per included member within active_map
+    for membership in memberships:
+        if not include_inactive and not membership.active_in_cycle:
+            continue
+
+        included.append(membership)
+
     results: List[tuple[str, int]] = []
 
-    for m in included:
-        pid = m.participant_id
+    for membership in included:
+        pid = membership.participant_id
+        per_day = daily.get(pid, {})
 
         member_events = [
-            e for e in membership_events
-            if e.cycle_id == m.cycle_id and e.participant_id == pid
+            event
+            for event in membership_events
+            if event.cycle_id == membership.cycle_id
+            and event.participant_id == pid
         ]
 
         synthetic_member_events = list(member_events)
 
-        if not m.active_in_cycle and m.inactive_effective_score_day is not None:
-            per_day = daily.get(pid, {})
-            d = max(from_day, m.inactive_effective_score_day)
+        if (
+            not membership.active_in_cycle
+            and membership.inactive_effective_score_day is not None
+        ):
+            score_day = max(
+                from_day,
+                membership.inactive_effective_score_day,
+            )
+
             reactivation_day = None
 
-            while d <= to_day:
-                day_score = per_day.get(d)
+            while score_day <= to_day:
+                day_score = per_day.get(score_day)
+
                 if day_score is not None and day_score.participated:
-                    reactivation_day = d
+                    reactivation_day = score_day
                     break
-                d += timedelta(days=1)
+
+                score_day += timedelta(days=1)
 
             if reactivation_day is not None:
                 synthetic_member_events.append(
                     MembershipEvent(
                         event_id="synthetic-auto-reactivate",
-                        cycle_id=m.cycle_id,
+                        cycle_id=membership.cycle_id,
                         participant_id=pid,
                         event_type="auto_reactivate_submission",
                         effective_score_day=reactivation_day,
                         reason="valid submission reactivated member",
-                        created_at=m.joined_at,
+                        created_at=membership.joined_at,
                         actor="system",
                     )
                 )
 
         active_map = build_active_day_map(
-            membership=m,
+            membership=membership,
             events=synthetic_member_events,
             from_day=from_day,
             to_day=to_day,
             tz=tz,
         )
 
+        # Historical eligibility is separate from active/inactive state.
+        first_day = max(
+            from_day,
+            first_eligible_score_day(
+                membership.joined_at,
+                tz,
+            ),
+        )
+
+        last_day = to_day
+
+        if membership.left_at is not None:
+            last_day = min(
+                to_day,
+                last_eligible_score_day(
+                    membership.left_at,
+                    tz,
+                ),
+            )
+
         total = 0
-        d = from_day
-        while d <= to_day:
-            if active_map.get(d, False):
-                day_score = daily.get(pid, {}).get(d)
-                if day_score is not None:
+        score_day = first_day
+
+        while score_day <= last_day:
+            day_score = per_day.get(score_day)
+
+            if day_score is not None:
+                if (
+                    active_map.get(score_day, False)
+                    or day_score.corrected
+                ):
                     total += day_score.points
-            d += timedelta(days=1)
+
+            score_day += timedelta(days=1)
 
         results.append((pid, total))
 
-    # 3) Sort: total desc, then participant_id asc
-    results.sort(key=lambda x: (-x[1], x[0]))
+    results.sort(key=lambda result: (-result[1], result[0]))
+
     return results

@@ -292,6 +292,26 @@ No additional implementation changes were required.
 - Full automated test suite: 464/464 passed.
 - No regression failures introduced.
 
+### Independent Audit Remediation — 2026-12-30
+
+#### Inactive Score-Day Corrections — AUD-001
+
+- Resolved the independent audit finding concerning accepted
+  corrections that were excluded from inactive score-day totals.
+- Added correction provenance to derived daily scoring.
+- Distinguished historical membership eligibility from
+  membership lifecycle state during leaderboard aggregation.
+- Preserved zero-point treatment of uncorrected inactive days.
+- Preserved participation status, correction history, and
+  automatic reactivation behavior.
+- Added eleven dedicated regression tests.
+
+**Validation:**
+
+- Targeted automated tests: 83/83 passed.
+- Full automated test suite: 475/475 passed.
+- Isolated functional verification: 19/19 checks passed.
+
 ## [1.1.0-dev] — 2026-04-09
 
 ### Status

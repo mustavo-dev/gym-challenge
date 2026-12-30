@@ -250,6 +250,21 @@ Correction timestamps and scoring eligibility calculations must use configured t
 
 Corrections must not be used to award bonus points or extra credit.
 
+### Corrections During Membership Inactivity
+
+- Eligible inactive score days normally contribute zero points.
+- Valid administrative corrections override the points assigned
+  to an eligible inactive score day.
+- Uncorrected inactive score days remain exempt from missed-day
+  penalties.
+- Corrected points contribute to leaderboard totals without
+  establishing participation, resetting missed-day streaks,
+  or changing membership lifecycle state.
+- Corrections remain subject to historical membership eligibility,
+  completed scoring windows, and daily scoring limits.
+- Inactive participants remain subject to the applicable leaderboard
+  visibility rules.
+
 ## Scoring Requirements
 
 The system must support daily score computation for cycle members.

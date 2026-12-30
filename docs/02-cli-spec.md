@@ -343,6 +343,17 @@ The CLI uses the same correction validation and persistence service as the Flask
 
 Invalid corrections are rejected before correction persistence.
 
+Corrections may be recorded for eligible, completed score days
+during periods of membership inactivity.
+
+Corrected points contribute to leaderboard totals, but do not
+establish participation or reactivate the membership.
+
+Uncorrected inactive score days remain exempt from missed-day
+penalties.
+
+The CLI and UI use the same correction scoring rules.
+
 ## `report`
 
 Generates and exports a leaderboard for a selected cycle.

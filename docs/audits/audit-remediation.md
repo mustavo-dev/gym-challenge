@@ -1,0 +1,195 @@
+# Independent Audit Remediation
+
+## Audit Baseline
+
+- Audit date: 2026-12-29
+- Audited version: 1.2.0-dev
+- Audited commit: `8834464`
+- Audit report commit: `493c30d`
+- Independent auditor: Claude Opus 5.6
+- Automated test baseline: 464/464 passed
+- Audit conclusion: Conditionally Ready
+
+The original findings are preserved in
+[gym-challenge-audit-report.md](gym-challenge-audit-report.md).
+
+This document records the application owner's decisions,
+remediation scope, implementation progress, and validation
+results independently of the original audit report.
+
+## Objective
+
+Resolve accepted correctness, integrity, and validation
+findings before commencing the next 14-day local acceptance
+trial.
+
+The hosted transition and unrelated feature development
+remain deferred.
+
+## Approved Pre-Acceptance Remediation
+
+| ID | Remediation | Status |
+| --- | --- | --- |
+| AUD-001 | Inactive score-day correction handling | Resolved |
+| AUD-002 | Local concurrent-request mitigation | Pending |
+| AUD-003 | Updated 14-day acceptance trial plan | Pending |
+| AUD-004 | Membership status display regression coverage | Pending |
+| AUD-005 | Runtime configuration and timezone consistency | Pending |
+| AUD-006 | Submission persistence and response integrity | Pending |
+| AUD-007 | Archival integrity recovery and validation | Pending |
+| AUD-008 | Backend enforcement of archival restrictions | Pending |
+| AUD-009 | Preservation of historical cycle participation | Pending |
+| AUD-012 | Centralized cycle authority safeguards | Pending |
+| AUD-014 | UI and backend validation consistency | Pending |
+| AUD-015 | Shared participant creation and state initialization | Pending |
+| AUD-021 | Verified legacy code and test removal | Pending |
+
+## Deferred Findings
+
+| ID | Finding | Disposition |
+| --- | --- | --- |
+| AUD-002 | Permanent concurrency and transaction protection | Hosted transition |
+| AUD-010 | Authentication, authorization, and CSRF protection | Before hosted deployment |
+| AUD-011 | Production configuration security | Before hosted deployment |
+| AUD-013 | Manual membership transition feedback | Deferred enhancement |
+| AUD-016 | Stored-record integrity validation | Hosted transition |
+| AUD-017 | Structured error handling and logging | Before hosted deployment |
+| AUD-018 | CSV formula injection protection | Before hosted deployment |
+| AUD-019 | Report export filename improvements | Deferred enhancement |
+| AUD-020 | Development execution script improvements | Deferred technical debt |
+
+## Approved Design Contracts
+
+### AUD-001 — Inactive Score-Day Corrections
+
+Valid administrative corrections override the score assigned
+to an eligible, completed score day, including inactive
+score days.
+
+- Uncorrected inactive score days contribute zero points.
+- Corrected inactive score days contribute the corrected
+  points.
+- Corrections remain subject to the daily scoring limits.
+- Corrections do not establish participation.
+- Corrections do not reset missed-day streaks.
+- Corrections do not cause membership lifecycle transitions.
+- Corrections outside historical membership eligibility
+  remain invalid.
+- Original submissions and correction history are preserved.
+
+### AUD-002 — Local Persistence Protection
+
+Local acceptance testing will use sequential web request
+processing to mitigate concurrent JSON modification.
+
+The acceptance trial will use the UI for normal application
+interaction.
+
+Concurrent CLI and UI writes are not permitted during local
+acceptance testing.
+
+Permanent concurrency protection remains part of the hosted
+transition.
+
+### AUD-009 — Historical Participation Preservation
+
+Historical participation belongs to the cycle in which
+it occurred.
+
+Subsequent participant archival, restoration, membership
+removal, or future participant deletion must not erase
+historical participation or previously earned scores.
+
+Global participant visibility and historical cycle
+participation are distinct concepts.
+
+Future participant deletion functionality must preserve
+the historical reporting relationships required by
+completed cycles.
+
+Participant deletion implementation is outside the current
+remediation scope.
+
+## Validation Strategy
+
+- Reproduce reported defects before implementing repairs.
+- Independently verify the auditor's findings.
+- Add regression tests for verified defects.
+- Strengthen integration tests using real storage and
+  application services.
+- Reduce reliance on mocks where they conceal incorrect
+  application behavior.
+- Preserve historical acceptance-trial evidence.
+- Verify CLI and UI consistency where applicable.
+- Perform isolated functional verification.
+- Complete final live-browser smoke testing.
+- Run the full automated test suite.
+- Prepare the updated 14-day acceptance trial plan.
+- Freeze the validated build before commencing the trial.
+
+Passing test counts alone do not establish correctness.
+
+## Remediation Results
+
+### AUD-001 — Inactive Score-Day Corrections
+
+**Completed:** 2026-12-30
+
+**Status:** Resolved
+
+#### Root Cause
+
+The daily scoring engine applied administrative corrections
+correctly, but the leaderboard excluded inactive score days
+without distinguishing corrected points from ordinary
+missed-day penalties.
+
+#### Implementation
+
+- Added correction provenance to the derived `DailyScore`
+  model.
+- Distinguished historical membership eligibility from
+  membership lifecycle state.
+- Included explicit corrections on eligible inactive score
+  days in leaderboard totals.
+- Preserved zero-point treatment of uncorrected inactive
+  score days.
+- Preserved participation status and membership lifecycle
+  behavior.
+- Updated the existing reactivation regression test.
+- Added 11 dedicated regression tests.
+
+No persistent JSON schema changes were required.
+
+#### Validation
+
+- Pre-repair regression verification: seven expected
+  failures reproduced.
+- Targeted automated tests: 83/83 passed.
+- Full automated test suite: 475/475 passed.
+- Isolated functional verification: 19/19 checks passed.
+- UI and CLI reports produced identical results.
+- Original correction records remained preserved.
+- Repeated lifecycle reconciliation remained idempotent.
+- No whitespace errors detected.
+
+#### Verified Scoring Scenario
+
+| Operation | Total | Membership state |
+| --- | ---: | --- |
+| Four consecutive missed days | -12 | Inactive |
+| Uncorrected inactive days | -12 | Inactive |
+| Inactive-day correction to +5 | -7 | Inactive |
+| Replacement correction to -3 | -15 | Inactive |
+| Valid submission of +4 | -11 | Active |
+
+Exactly one automatic inactivity event and one automatic
+reactivation event were persisted. Neither administrative
+correction created a membership lifecycle event.
+
+## Final Acceptance Readiness
+
+Status: Pending remediation.
+
+No authorization to commence the next acceptance trial
+has been issued.

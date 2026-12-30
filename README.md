@@ -70,7 +70,7 @@ Subsequent repairs received additional automated regression coverage
 and isolated functional verification.
 
 As of December 29, 2026, the full automated regression suite passes
-all 464 tests with no outstanding automated test failures.
+all 475 tests with no outstanding automated test failures.
 
 Current priorities are:
 

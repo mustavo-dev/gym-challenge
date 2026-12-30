@@ -90,7 +90,7 @@ class TestLeaderboardAutoReactivate(unittest.TestCase):
                 date(2026, 3, 3): DailyScore(points=-3, participated=False),
                 date(2026, 3, 4): DailyScore(points=-3, participated=False),
                 date(2026, 3, 5): DailyScore(points=-3, participated=False),
-                date(2026, 3, 6): DailyScore(points=2, participated=False),  # corrected points only, no participation
+                date(2026, 3, 6): DailyScore(points=2, participated=False, corrected=True),  # corrected points only, no participation
                 date(2026, 3, 7): DailyScore(points=3, participated=True),   # valid submission, should reactivate here
             }
         }
@@ -105,10 +105,10 @@ class TestLeaderboardAutoReactivate(unittest.TestCase):
             include_inactive=True,
         )
 
-        # 3/6 does NOT reactivate because participated=False, so 3/6 excluded
-        # 3/7 does reactivate and count
-        # => 1 + 1 - 3 - 3 - 3 + 3 = -4
-        self.assertEqual(lb, [("p1", -4)])
+        # 3/6 contributes corrected points without reactivation.
+        # 3/7 establishes participation and reactivates membership.
+        # => 1 + 1 - 3 - 3 - 3 + 2 + 3 = -2
+        self.assertEqual(lb, [("p1", -2)])
 
 
 if __name__ == "__main__":

@@ -600,3 +600,51 @@ and system event implementation.
 No additional code repair was required.
 
 Expanded membership lifecycle history visibility remains deferred.
+
+## 2026-12-30 — Inactive Score-Day Correction Handling
+
+### Decision
+
+Accept Option A from independent audit finding AUD-001.
+
+Valid administrative corrections contribute to leaderboard
+totals for eligible inactive score days without establishing
+participation or modifying membership lifecycle state.
+
+### Rationale
+
+The previous implementation persisted valid administrative
+corrections but excluded their points from leaderboard totals
+when the corrected score day occurred during inactivity.
+
+This contradicted the documented correction contract and
+created unexplained discrepancies between administrative
+history and reported scores.
+
+### Implementation
+
+The derived daily scoring representation now explicitly
+identifies administrative corrections.
+
+Leaderboard aggregation distinguishes historical membership
+eligibility from active and inactive membership state.
+
+Eligible corrected inactive score days contribute their
+corrected points. Uncorrected inactive days contribute zero
+points.
+
+### Validation
+
+- Independent audit defect reproduced before implementation.
+- Eleven new regression tests added.
+- Targeted automated tests: 83/83 passed.
+- Full automated test suite: 475/475 passed.
+- Isolated functional verification: 19/19 checks passed.
+- UI and CLI report equivalence verified.
+- Historical correction records preserved.
+- Membership lifecycle behavior and reconciliation idempotence
+  preserved.
+
+### Status
+
+Resolved before the next local acceptance trial.
