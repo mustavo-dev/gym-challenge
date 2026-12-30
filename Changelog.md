@@ -361,6 +361,18 @@ No additional implementation changes were required.
 - Full automated test suite: 490/490 passed in both the normal
   repository and an isolated environment without private configuration.
 
+### Submission Persistence and Response Integrity — AUD-006
+
+- Separated confirmed submission persistence from subsequent
+  lifecycle reconciliation outcomes.
+- Preserved successful UI and CLI submission feedback when
+  post-persistence reconciliation fails.
+- Added regression coverage for persistent and partial storage
+  failures, duplicate prevention, and lifecycle recovery.
+- Full automated test suite: 496/496 passed.
+- Isolated functional verification confirmed zero lost or duplicate
+  submissions.
+
 ## [1.1.0-dev] — 2026-04-09
 
 ### Status

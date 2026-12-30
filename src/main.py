@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import argparse
+import logging
+import sys
 
 from datetime import date, datetime, timezone
 
@@ -147,7 +149,8 @@ def cmd_submission_add(args: argparse.Namespace) -> int:
     participant_id = args.participant_id.strip()
     points = int(args.points)
 
-    as_of = datetime.now(_cli_timezone())
+    tz = _cli_timezone()
+    as_of = datetime.now(tz)
 
     if args.submitted_at:
         submitted_at = datetime.fromisoformat(args.submitted_at)
@@ -178,21 +181,25 @@ def cmd_submission_add(args: argparse.Namespace) -> int:
         load_list(data_path("cycles.json"))
     )
 
-    row = record_submission(
-        cycle_id=cycle_id,
-        participant_id=participant_id,
-        points=points,
-        submitted_at=submitted_at,
-        memberships=memberships,
-        cycles=cycles,
-        tz=_cli_timezone(),
-        source="manual",
-    )
+    try:
+        row = record_submission(
+            cycle_id=cycle_id,
+            participant_id=participant_id,
+            points=points,
+            submitted_at=submitted_at,
+            memberships=memberships,
+            cycles=cycles,
+            tz=tz,
+            source="manual",
+        )
 
-    cycle = next(
-        c for c in cycles
-        if c.cycle_id == cycle_id
-    )
+    except OSError as exc:
+        logging.getLogger(__name__).exception(
+            "Unable to persist CLI submission."
+        )
+        raise ValueError(
+            "Submission could not be recorded."
+        ) from exc
 
     print(
         f"Added submission: {row['submission_id']} "
@@ -200,11 +207,29 @@ def cmd_submission_add(args: argparse.Namespace) -> int:
         f"at={row['submitted_at']}"
     )
 
-    reconcile_cycle_lifecycle(
-        cycle=cycle,
-        as_of=as_of,
-        tz=_cli_timezone(),
-    )
+    try:
+        cycle = next(
+            c for c in cycles
+            if c.cycle_id == cycle_id
+        )
+
+        reconcile_cycle_lifecycle(
+            cycle=cycle,
+            as_of=as_of,
+            tz=tz,
+        )
+
+    except Exception:
+        logging.getLogger(__name__).exception(
+            "Submission persisted, but lifecycle reconciliation failed."
+        )
+
+        print(
+            "Warning: Submission was recorded successfully, "
+            "but membership status could not be updated. "
+            "Do not resubmit. Lifecycle reconciliation is required.",
+            file=sys.stderr,
+        )
 
     return 0
 

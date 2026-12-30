@@ -12,7 +12,14 @@ Open `/submit` on the running application. Check the displayed gym timezone and 
 
 Scores are accepted from 20:00 until noon the following day in the configured gym timezone (see [score-day rules](requirements.md#score-days-and-scoring)). An inactive member may still submit if otherwise eligible; a valid submission reactivates the membership. Archived or departed participants are not offered for ordinary submission.
 
-If the page says submissions are unavailable, contact the administrator. Do not repeatedly submit or attempt to bypass restrictions.
+If the application confirms that your score was recorded but warns
+that membership status could not be updated, do not resubmit.
+The recorded score is preserved and lifecycle reconciliation can
+recover the membership state.
+
+If the page says submissions are unavailable, contact the
+administrator. Do not repeatedly submit or attempt to bypass
+restrictions.
 
 ## Administrator: manage a challenge
 

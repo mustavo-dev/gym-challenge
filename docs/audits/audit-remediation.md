@@ -35,7 +35,7 @@ remain deferred.
 | AUD-003 | Updated 14-day acceptance trial plan | Pending |
 | AUD-004 | Membership status display regression coverage | Resolved |
 | AUD-005 | Runtime configuration and timezone consistency | Resolved |
-| AUD-006 | Submission persistence and response integrity | Pending |
+| AUD-006 | Submission persistence and response integrity | Resolved |
 | AUD-007 | Archival integrity recovery and validation | Pending |
 | AUD-008 | Backend enforcement of archival restrictions | Pending |
 | AUD-009 | Preservation of historical cycle participation | Pending |
@@ -301,6 +301,44 @@ remain deferred to the hosted transition.
 
 Presentation refinement of the displayed timezone and time is
 deferred to future UI refinement work.
+
+### AUD-006 — Submission Persistence and Response Integrity
+
+**Completed:** 2026-12-30
+
+**Status:** Resolved
+
+#### Implementation
+
+- Distinguished submission persistence failures from subsequent
+  lifecycle reconciliation failures.
+- Preserved confirmed UI submission receipts when reconciliation
+  fails, including during redirected page initialization.
+- Prevented a success URL parameter from manufacturing a submission
+  receipt.
+- Preserved successful CLI exit status following committed submissions
+  while reporting reconciliation failures separately.
+- Added six real-storage integration regression tests.
+
+#### Validation
+
+- Focused integration tests: 6/6 passed.
+- Full automated test suite: 496/496 passed.
+- Isolated functional verification: 20/20 checkpoints passed.
+- Injected submission write failures preserved existing records.
+- Injected post-submission reconciliation failures preserved
+  successful submission confirmations.
+- Partial lifecycle persistence recovered through subsequent
+  reconciliation without creating duplicate events.
+- Two accepted submissions persisted with zero lost or duplicate
+  submissions.
+- Exactly three automatic inactivity and two automatic reactivation
+  events persisted.
+- UI and CLI reports matched independently calculated totals and
+  produced identical CSV output.
+
+Permanent multi-file transactional persistence remains part of the
+hosted transition.
 
 ## Final Acceptance Readiness
 

@@ -76,6 +76,16 @@ A valid submission must reference the correct existing cycle and membership, fal
 
 Historical CLI submissions are permitted when otherwise eligible and must respect authoritative cycle selection at the supplied timestamp. UI and CLI must share validation and persistence.
 
+Submission responses must accurately reflect persistence outcomes:
+
+- Failed validation or persistence must not report success.
+- A successfully persisted submission remains successful even if
+  subsequent lifecycle reconciliation fails.
+- Reconciliation failures must be logged and communicated separately
+  from the submission result.
+- Subsequent reconciliation must recover membership state without
+  duplicating submissions or lifecycle events.
+
 The administrative view exposes participant display name, submission timestamp, derived score day, points and source. Newest-first is the default; oldest-first, highest/lowest points and alphabetical name sorting are supported. Participant and points filters work independently of sorting.
 
 ## Administrative corrections

@@ -64,7 +64,7 @@ python3 -m src.main submission add \
     --submitted-at "2027-01-06T21:00:00+01:00"
 ```
 
-Use a timestamp eligible under the configured timezone, not a future instant. Successful submission triggers reconciliation using the current evaluation timestamp. See [submission requirements](requirements.md#submissions).
+Use a timestamp eligible under the configured timezone, not a future instant. Successful submission triggers reconciliation using the current evaluation timestamp. If reconciliation subsequently fails, the command retains its successful exit status and issues a separate warning. Do not resubmit. See [submission requirements](requirements.md#submissions).
 
 ## Correction
 
