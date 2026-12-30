@@ -35,6 +35,32 @@ TEST_PATH = Path("/tmp/corrections.json")
 
 class CorrectionServiceTest(unittest.TestCase):
     def setUp(self) -> None:
+        def load_participant_storage(path):
+            filename = Path(path).name
+
+            if filename == "participants.json":
+                return [
+                    {
+                        "participant_id": "p1",
+                        "archived": False,
+                    }
+                ]
+
+            if filename == "system_events.json":
+                return []
+
+            raise AssertionError(
+                f"Unexpected storage access: {filename}"
+            )
+
+        storage_patch = patch(
+            "src.gymchallenge.correction_service.load_list",
+            side_effect=load_participant_storage,
+        )
+
+        storage_patch.start()
+        self.addCleanup(storage_patch.stop)
+
         self.correction_args = dict(
             cycle_id="c1",
             participant_id="p1",
@@ -62,7 +88,11 @@ class CorrectionServiceTest(unittest.TestCase):
 
         with patch(
             "src.gymchallenge.correction_service.data_path",
-            return_value=TEST_PATH,
+            side_effect=lambda filename: (
+                TEST_PATH
+                if filename == "corrections.json"
+                else filename
+            ),
         ) as mock_data_path, patch(
             "src.gymchallenge.correction_service.new_correction_id",
             return_value="corr1",
@@ -72,7 +102,14 @@ class CorrectionServiceTest(unittest.TestCase):
             result = record_correction(**self.correction_args)
 
         self.assertEqual(result, expected_row)
-        mock_data_path.assert_called_once_with("corrections.json")
+        self.assertEqual(
+            mock_data_path.call_args_list,
+            [
+                call("participants.json"),
+                call("system_events.json"),
+                call("corrections.json"),
+            ],
+        )
         mock_new_correction_id.assert_called_once_with()
         mock_append_row.assert_called_once_with(TEST_PATH, expected_row)
 
@@ -81,7 +118,11 @@ class CorrectionServiceTest(unittest.TestCase):
 
         with patch(
             "src.gymchallenge.correction_service.data_path",
-            return_value=TEST_PATH,
+            side_effect=lambda filename: (
+                TEST_PATH
+                if filename == "corrections.json"
+                else filename
+            ),
         ) as mock_data_path, patch(
             "src.gymchallenge.correction_service.new_correction_id",
             return_value="corr1",
@@ -99,7 +140,11 @@ class CorrectionServiceTest(unittest.TestCase):
     def test_allows_multiple_corrections_for_same_score_day(self):
         with patch(
             "src.gymchallenge.correction_service.data_path",
-            return_value=TEST_PATH,
+            side_effect=lambda filename: (
+                TEST_PATH
+                if filename == "corrections.json"
+                else filename
+            ),
         ) as mock_data_path, patch(
             "src.gymchallenge.correction_service.new_correction_id",
             side_effect=["corr1", "corr2"],
@@ -142,7 +187,11 @@ class CorrectionServiceTest(unittest.TestCase):
 
         with patch(
             "src.gymchallenge.correction_service.data_path",
-            return_value=TEST_PATH,
+            side_effect=lambda filename: (
+                TEST_PATH
+                if filename == "corrections.json"
+                else filename
+            ),
         ) as mock_data_path, patch(
             "src.gymchallenge.correction_service.new_correction_id",
             return_value="corr1",
@@ -155,6 +204,13 @@ class CorrectionServiceTest(unittest.TestCase):
             ):
                 record_correction(**self.correction_args)
 
-        mock_data_path.assert_called_once_with("corrections.json")
+        self.assertEqual(
+            mock_data_path.call_args_list,
+            [
+                call("participants.json"),
+                call("system_events.json"),
+                call("corrections.json"),
+            ],
+        )
         mock_new_correction_id.assert_called_once_with()
         mock_append_row.assert_called_once_with(TEST_PATH, expected_row)

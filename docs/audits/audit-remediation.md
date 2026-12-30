@@ -37,7 +37,7 @@ remain deferred.
 | AUD-005 | Runtime configuration and timezone consistency | Resolved |
 | AUD-006 | Submission persistence and response integrity | Resolved |
 | AUD-007 | Archival integrity recovery and validation | Resolved locally |
-| AUD-008 | Backend enforcement of archival restrictions | Pending |
+| AUD-008 | Backend enforcement of archival restrictions | Resolved |
 | AUD-009 | Preservation of historical cycle participation | Pending |
 | AUD-012 | Centralized cycle authority safeguards | Pending |
 | AUD-014 | UI and backend validation consistency | Pending |
@@ -369,6 +369,29 @@ Validation:
 Permanent transactional prevention, concurrent maintenance
 protection, and automated hosted recovery remain deferred
 hosted-transition requirements.
+
+### AUD-008 — Archived Participant Backend Restrictions
+
+**Status:** Resolved — 2026-12-30.
+
+Implemented shared participant eligibility validation for
+administrative corrections and manual membership lifecycle operations.
+
+Archived and nonexistent participants are rejected before
+correction or membership event persistence.
+
+Existing submission and enrollment protections remain functional.
+Restoration reestablishes normal operational eligibility.
+
+Validation:
+
+- New regression tests: 14/14 passed.
+- Full automated test suite: 532/532 passed.
+- All six archived participant operation attempts rejected.
+- All four post-restoration administrative operations accepted.
+- Existing correction, membership, and archival history preserved.
+- No unauthorized records persisted.
+- Functional verification passed.
 
 ## Final Acceptance Readiness
 

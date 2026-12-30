@@ -1335,6 +1335,18 @@ class TestLifecycleService(unittest.TestCase):
 
             save_list(path("cycles.json"), [cycle_row])
             save_list(path("memberships.json"), [membership_row])
+
+            save_list(
+                path("participants.json"),
+                [
+                    {
+                        "participant_id": TEST_MEMBERSHIP.participant_id,
+                        "archived": False,
+                    }
+                ],
+            )
+
+            save_list(path("system_events.json"), [])
             save_list(path("submissions.json"), [])
             save_list(path("membership_events.json"), [])
 

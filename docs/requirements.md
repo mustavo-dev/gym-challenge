@@ -32,7 +32,8 @@ Historical archive/restore rules:
 - Restoration resets the missed-day streak. Restoration during an open window resumes accountability for that score day.
 - Restoration does not independently reactivate an inactive membership.
 - Historical submissions by restored participants must respect the archival state at the actual submission timestamp. Invalid historical records do not block a legitimate submission for that day.
-- If current stored archival state disagrees with complete archive history, affected submission, reconciliation and reporting operations must fail without modifying records. Do not fabricate events or timestamps.
+- If current stored archival state disagrees with complete archive history, affected submission, correction, membership enrollment, manual membership lifecycle, reconciliation, and reporting operations must fail without modifying records. Do not fabricate events or timestamps.
+- Currently archived participants cannot submit points, receive administrative corrections, enroll in cycles, or receive manual membership lifecycle changes. Restoration reestablishes normal operational eligibility without modifying existing historical records.
 
 **Pending AUD-009:** Historical cycle participation must remain reportable regardless of subsequent archive, restoration, membership removal or future deletion. This approved contract is recorded in [audit remediation](audits/audit-remediation.md); the existing archived-participant export exclusion remains a known limitation until that repair. Deletion implementation itself is out of scope.
 

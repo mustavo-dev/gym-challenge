@@ -4,15 +4,26 @@ from dataclasses import replace
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from .cycle_timeline import cycle_status
+from .data_paths import data_path
+from .models import Cycle, Membership, Submission, MembershipEvent
+from .lifecycle_evaluator import LifecycleTransition, evaluate_lifecycle
+from .storage_json import load_list, save_list
+from .system_event_ops import append_missing_lifecycle_events
+from .participant_store import validate_operational_participant
+from .membership_event_ops import append_membership_event
+from .submission_ops import filter_valid_submissions
+from .scoring_engine import apply_auto_inactive, compute_daily_scores, reactivate_member
 from .archive_timeline import(
     ArchiveTimeline,
     build_archive_timelines,
     validate_archive_consistency,
 )
-from .cycle_timeline import cycle_status
-from .data_paths import data_path
-from .models import Cycle, Membership, Submission, MembershipEvent
-from .lifecycle_evaluator import LifecycleTransition, evaluate_lifecycle
+from .scoring_time import(
+    first_eligible_score_day,
+    last_completed_score_day,
+    last_eligible_score_day,
+)
 from .loaders import(
     load_cycles,
     load_memberships,
@@ -20,16 +31,6 @@ from .loaders import(
     load_system_events,
     load_membership_events,
 )
-from .membership_event_ops import append_membership_event
-from .submission_ops import filter_valid_submissions
-from .scoring_engine import apply_auto_inactive, compute_daily_scores, reactivate_member
-from .scoring_time import(
-    first_eligible_score_day,
-    last_completed_score_day,
-    last_eligible_score_day,
-)
-from .storage_json import load_list, save_list
-from .system_event_ops import append_missing_lifecycle_events
 
 def collect_lifecycle_transitions(
     cycle: Cycle,
@@ -325,6 +326,7 @@ def record_manual_lifecycle_event(
     actor: str,
 ) -> dict[str, Any]:
     """Validate and record a manual membership lifecycle event."""
+
     reason = reason.strip()
 
     if not reason:
@@ -333,7 +335,9 @@ def record_manual_lifecycle_event(
     if event_type not in {"manual_inactive", "manual_reactivate"}:
         raise ValueError("Invalid manual lifecycle event type")
 
-    cycles = load_cycles(load_list(data_path("cycles.json")))
+    cycles = load_cycles(
+        load_list(data_path("cycles.json"))
+    )
 
     cycle = next(
         (c for c in cycles if c.cycle_id == cycle_id),
@@ -365,19 +369,28 @@ def record_manual_lifecycle_event(
         raise ValueError("Effective score day outside cycle")
 
     if effective_score_day < first_eligible_score_day(
-        membership.joined_at, tz
+        membership.joined_at,
+        tz,
     ):
-        raise ValueError("Effective score day before membership eligibility")
+        raise ValueError(
+            "Effective score day before membership eligibility"
+        )
 
     if (
         membership.left_at is not None
         and effective_score_day > last_eligible_score_day(
-            membership.left_at, tz
+            membership.left_at,
+            tz,
         )
     ):
-        raise ValueError("Effective score day after membership eligibility")
+        raise ValueError(
+            "Effective score day after membership eligibility"
+        )
 
-    participant_rows = load_list(data_path("participants.json"))
+    participant_rows = load_list(
+        data_path("participants.json")
+    )
+
     system_events = load_system_events(
         load_list(data_path("system_events.json"))
     )
@@ -390,6 +403,11 @@ def record_manual_lifecycle_event(
             for membership in memberships
             if membership.cycle_id == cycle_id
         },
+    )
+
+    validate_operational_participant(
+        rows=participant_rows,
+        participant_id=participant_id,
     )
 
     row = append_membership_event(

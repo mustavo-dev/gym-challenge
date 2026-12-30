@@ -668,8 +668,23 @@ class UiAlphaRegressionTests(unittest.TestCase):
             "src.ui.routes.admin_routes.append_row",
         ) as mock_append_row, patch(
             "src.gymchallenge.correction_service.data_path",
-            return_value="/tmp/corrections.json",
+            side_effect=lambda filename: (
+                "/tmp/corrections.json"
+                if filename == "corrections.json"
+                else filename
+            ),
         ) as mock_service_data_path, patch(
+            "src.gymchallenge.correction_service.load_list",
+            side_effect=lambda filename: {
+                "participants.json": [
+                    {
+                        "participant_id": "frank-test-01",
+                        "archived": False,
+                    }
+                ],
+                "system_events.json": [],
+            }[filename],
+        ), patch(
             "src.gymchallenge.correction_service.new_correction_id",
             return_value="cor-001",
         ) as mock_service_new_correction_id, patch(
@@ -696,7 +711,18 @@ class UiAlphaRegressionTests(unittest.TestCase):
         mock_new_correction_id.assert_not_called()
         mock_append_row.assert_not_called()
 
-        mock_service_data_path.assert_called_once_with("corrections.json")
+        self.assertEqual(
+            [
+                invocation.args[0]
+                for invocation in
+                mock_service_data_path.call_args_list
+            ],
+            [
+                "participants.json",
+                "system_events.json",
+                "corrections.json",
+            ],
+        )
         mock_service_new_correction_id.assert_called_once_with()
         mock_service_append_row.assert_called_once_with(
             "/tmp/corrections.json",

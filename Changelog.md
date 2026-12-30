@@ -382,6 +382,15 @@ No additional implementation changes were required.
 - Added 22 regression tests; full suite passed 518/518.
 - Deferred permanent transactional prevention to the hosted transition.
 
+#### AUD-008 — Archived Participant Backend Restrictions
+
+- Enforced archived participant restrictions within shared correction
+  and manual membership lifecycle services.
+- Rejected operations involving nonexistent participant records.
+- Verified backend rejection through direct HTTP and CLI interactions.
+- Confirmed normal operational eligibility following restoration.
+- Added 14 regression tests; full suite passed 532/532.
+
 ## [1.1.0-dev] — 2026-04-09
 
 ### Status
