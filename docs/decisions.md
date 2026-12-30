@@ -648,3 +648,55 @@ points.
 ### Status
 
 Resolved before the next local acceptance trial.
+
+## 2026-12-30 — Local Concurrent-Request Mitigation
+
+### Decision
+
+Retain JSON-based persistence during the local acceptance
+trial while mitigating overlapping HTTP requests through
+sequential application execution.
+
+### Rationale
+
+Independent audit finding AUD-002 demonstrated that overlapping
+JSON read-modify-write operations could cause lost scores or
+corrupted storage files.
+
+The current local acceptance trial does not require concurrent
+application processes or public network deployment.
+
+A sequential request-processing configuration provides a
+bounded mitigation without prematurely beginning the hosted
+persistence transition.
+
+### Implementation
+
+The supported local Flask launcher explicitly disables
+threading, interactive debugging, and automatic source
+reloading, and binds to the local loopback interface.
+
+Concurrent CLI and UI operations against the same runtime
+dataset are prohibited during local acceptance testing.
+
+### Validation
+
+- Two launcher regression tests added.
+- Full automated test suite: 477/477 passed.
+- Isolated functional verification: 20/20 checks passed.
+- Seventy competing HTTP submission requests processed.
+- All sixty-one valid submissions preserved.
+- Nine duplicate submissions rejected.
+- No lost submissions or malformed JSON files.
+- All 122 automatic lifecycle events preserved.
+
+### Future Considerations
+
+Permanent concurrency-safe persistence, cross-process
+coordination, and transactional operations remain hosted
+transition requirements.
+
+### Status
+
+Local mitigation complete. Permanent architectural
+remediation deferred.

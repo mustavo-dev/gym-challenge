@@ -160,6 +160,18 @@ Run the Flask UI:
 python3 run_ui.py
 ```
 
+The local runner uses a sequential, loopback-only execution
+configuration with debugging and automatic source reloading
+disabled.
+
+This configuration mitigates concurrent HTTP writes during
+controlled local operation. It is not a production hosting
+solution.
+
+Hosted deployments must implement appropriate transactional
+persistence, concurrency protection, and production server
+configuration before customer use.
+
 ## Local Validation Commands
 
 Run the full automated test suite from the repository root:

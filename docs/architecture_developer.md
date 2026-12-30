@@ -273,6 +273,17 @@ Existing events are preserved. Repeated reconciliation does not generate duplica
 
 Event persistence and membership-row persistence remain separate JSON storage operations. Transactional consistency and concurrent writes require additional consideration during the hosted transition.
 
+The supported local Flask launcher mitigates overlapping
+HTTP requests through sequential request processing.
+
+This mitigation applies only to requests handled by a single
+local application process. It does not provide cross-process
+locking, multi-file transactions, or protection against
+simultaneous CLI and UI operations.
+
+The permanent persistence solution remains part of the hosted
+transition.
+
 ### Lifecycle Integration Points
 
 The shared lifecycle service is invoked through:

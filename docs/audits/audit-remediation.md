@@ -31,7 +31,7 @@ remain deferred.
 | ID | Remediation | Status |
 | --- | --- | --- |
 | AUD-001 | Inactive score-day correction handling | Resolved |
-| AUD-002 | Local concurrent-request mitigation | Pending |
+| AUD-002 | Local concurrent-request mitigation | Local mitigation complete |
 | AUD-003 | Updated 14-day acceptance trial plan | Pending |
 | AUD-004 | Membership status display regression coverage | Pending |
 | AUD-005 | Runtime configuration and timezone consistency | Pending |
@@ -186,6 +186,58 @@ No persistent JSON schema changes were required.
 Exactly one automatic inactivity event and one automatic
 reactivation event were persisted. Neither administrative
 correction created a membership lifecycle event.
+
+### AUD-002 — Local Concurrent-Request Mitigation
+
+**Completed:** 2026-12-30
+
+**Status:** Local mitigation complete
+
+#### Root Cause
+
+Concurrent requests could perform overlapping read-modify-write
+operations against shared JSON storage files, resulting in lost
+records, temporary-file conflicts, or malformed persistent data.
+
+#### Implementation
+
+The local Flask application launcher explicitly:
+
+- Binds to the local loopback interface.
+- Disables threaded request processing.
+- Disables interactive debugging.
+- Disables automatic source reloading.
+
+Incoming HTTP requests are processed sequentially by the
+supported local application launcher.
+
+Two automated launcher regression tests were added.
+
+#### Validation
+
+- Targeted automated tests: 2/2 passed.
+- Full automated test suite: 477/477 passed.
+- Isolated functional verification: 20/20 checks passed.
+- Actual HTTP server tested with competing submission requests.
+- Seventy submission requests processed.
+- Sixty-one valid submissions persisted exactly once.
+- Nine duplicate submissions rejected.
+- Zero lost submissions.
+- Zero malformed JSON files.
+- Sixty-one automatic inactivity events persisted.
+- Sixty-one automatic reactivation events persisted.
+- Repeated reconciliation remained idempotent.
+
+#### Remaining Limitations
+
+Sequential HTTP request processing does not provide
+cross-process synchronization or transactional persistence.
+
+Concurrent CLI and UI operations against the same runtime
+dataset remain prohibited during the local acceptance trial.
+
+Permanent concurrency protection and transactional storage
+remain deferred to the hosted transition.
 
 ## Final Acceptance Readiness
 

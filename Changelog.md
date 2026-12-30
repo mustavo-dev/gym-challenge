@@ -312,6 +312,27 @@ No additional implementation changes were required.
 - Full automated test suite: 475/475 passed.
 - Isolated functional verification: 19/19 checks passed.
 
+#### Local Concurrent-Request Mitigation — AUD-002
+
+- Configured the local Flask launcher for sequential HTTP
+  request processing.
+- Explicitly restricted the local listener to the loopback
+  interface.
+- Disabled interactive debugging and automatic source reloading.
+- Added two application launcher regression tests.
+- Documented operational safeguards for local acceptance
+  testing.
+- Retained permanent concurrency-safe persistence as a hosted
+  transition requirement.
+
+**Validation:**
+
+- Targeted automated tests: 2/2 passed.
+- Full automated test suite: 477/477 passed.
+- Isolated functional verification: 20/20 checks passed.
+- Seventy competing HTTP submission requests processed.
+- Zero lost submissions and zero malformed JSON files.
+
 ## [1.1.0-dev] — 2026-04-09
 
 ### Status

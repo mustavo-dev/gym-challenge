@@ -59,6 +59,27 @@ Run:
 python3 run_ui.py
 ```
 
+### Local Operation Safeguards
+
+During local acceptance testing:
+
+- Run only one application server against the runtime dataset.
+- Use the supported `run_ui.py` launcher.
+- Perform normal application interaction through the UI.
+- Do not execute CLI operations against the runtime dataset
+  while the application server is running.
+- Stop the application before copying or backing up runtime data.
+- Preserve a daily runtime data backup at a consistent point
+  during the trial.
+- Do not modify application source code during the trial.
+
+The local application is not authorized for public network
+exposure.
+
+Sequential request processing mitigates overlapping HTTP
+operations but does not provide permanent transactional
+storage protection.
+
 Expected local address:
 
 `http://127.0.0.1:5000`

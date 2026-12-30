@@ -390,6 +390,25 @@ The Flask UI must be able to run locally using:
 python3 run_ui.py
 ```
 
+### Local Execution and Persistence Safety
+
+The supported local UI launcher must:
+
+- Bind to the local loopback interface.
+- Process incoming HTTP requests sequentially.
+- Disable interactive debugging.
+- Disable automatic source reloading.
+
+Local acceptance testing must not use concurrent CLI operations
+or multiple application processes against the same runtime
+dataset.
+
+Runtime data backups must be performed while application
+operations are stopped.
+
+Permanent concurrency-safe and transactional persistence is
+required before hosted deployment.
+
 ### Secret Key Behavior
 
 The Flask UI resolves its secret key using the following precedence:
