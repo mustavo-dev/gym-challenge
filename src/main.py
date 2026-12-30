@@ -439,6 +439,38 @@ def cmd_system_generate_demo_data(args: argparse.Namespace) -> int:
 
     return 0
 
+def cmd_system_repair_archive_state(
+    args: argparse.Namespace,
+) -> int:
+    from src.gymchallenge.archive_repair_service import (
+        repair_archive_state,
+    )
+
+    result = repair_archive_state(
+        participant_id=args.participant_id.strip(),
+        event_id=args.event_id.strip(),
+        confirmation=args.confirm,
+        backup_dir=args.backup_dir,
+        created_at=datetime.now(_cli_timezone()),
+        actor=_cli_admin_name(),
+    )
+
+    if not result.changed:
+        print(
+            "Archive state is already consistent. "
+            "No records modified."
+        )
+        return 0
+
+    print("Archive state repaired successfully.")
+    print(f"Participant: {result.participant_id}")
+    print(f"Verified event: {result.event_id}")
+    print(f"Previous archived state: {result.previous_archived}")
+    print(f"Restored archived state: {result.resulting_archived}")
+    print(f"Pre-repair backup preserved at: {result.backup_dir}")
+
+    return 0
+
 def cmd_system_reset_dataset(args: argparse.Namespace) -> int:
     backup = reset_dataset(
         confirmation=args.confirm,
@@ -506,6 +538,42 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     s_reset.set_defaults(func=cmd_system_reset_dataset)
+
+    s_repair = system_sub.add_parser(
+        "repair-archive-state",
+        help="Repair verified archival state (developer only)",
+        description=(
+            "Repair a participant's archival flag using verified "
+            "historical evidence. Stop the application before use."
+        ),
+    )
+
+    s_repair.add_argument(
+        "--participant-id",
+        required=True,
+    )
+
+    s_repair.add_argument(
+        "--event-id",
+        required=True,
+        help="Latest verified archival event identifier",
+    )
+
+    s_repair.add_argument(
+        "--confirm",
+        required=True,
+        help="Type REPAIR exactly to confirm",
+    )
+
+    s_repair.add_argument(
+        "--backup-dir",
+        required=True,
+        help="New directory for the pre-repair backup",
+    )
+
+    s_repair.set_defaults(
+        func=cmd_system_repair_archive_state
+    )
 
     # cycle commands
     p_cycle = sub.add_parser("cycle", help="Manage challenge cycles")

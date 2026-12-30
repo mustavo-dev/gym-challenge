@@ -119,3 +119,24 @@ python3 -m src.main system reset-dataset \
 ```
 
 Both arguments are required. Confirmation must be exactly `RESET`. The backup directory must be new, outside runtime data and not a symbolic link. Never run this command against a dataset you intend to retain without the required backup and deliberate reset decision.
+
+### `system repair-archive-state`
+
+Developer-only maintenance command for recovering a participant's
+archival state following an interrupted archive or restoration operation.
+
+Required arguments:
+
+- `--participant-id` — Affected participant identifier.
+- `--event-id` — Latest independently verified archival event identifier.
+- `--confirm` — Must be exactly `REPAIR`.
+- `--backup-dir` — New backup directory outside the runtime data directory.
+
+Example:
+
+```bash
+python3 -m src.main system repair-archive-state \
+    --participant-id smith-john-01 \
+    --event-id sys_example \
+    --confirm REPAIR \
+    --backup-dir "$HOME/gym-challenge-archive-recovery"

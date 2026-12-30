@@ -48,8 +48,47 @@ The seven runtime JSON files are listed in the [data model](architecture.md#pers
 - Stop all application and CLI operations before a backup or restore. Copy the complete `data/` directory, including all event files, to a new private location. Preserve original bytes and record the backup time.
 - During the acceptance trial preserve a daily backup at a consistent point with the application stopped. Keep backups off the runtime data path; restart the supported launcher afterward.
 - Before a repair or recovery, preserve the current records, investigate with an isolated copy and verify the source evidence before modifying any record. Restore a coherent set of files, preserving originally absent files where applicable.
-- For archive-history mismatches, inspect `participants.json` and `system_events.json`. Do not invent missing events/timestamps or use archive/restore to hide an inconsistency. Dedicated recovery UI is deferred.
 - For ambiguous cycle authority, inspect `cycles.json` and the overlapping windows. Do not silently choose a cycle or rewrite history without verified information.
+
+### Archive State Recovery
+
+An interrupted archive or restoration operation may leave the
+participant's stored archival flag inconsistent with recorded
+historical events.
+
+Affected operations intentionally fail when this inconsistency
+is detected.
+
+Recovery procedure:
+
+1. Stop the application and all runtime data writers.
+2. Inspect the participant record and historical system events.
+3. Independently verify the latest applicable archival event.
+4. Execute the developer-only `system repair-archive-state`
+   command documented in the CLI reference.
+5. Confirm that archival integrity and normal operations have
+   been restored.
+6. Retain the pre-repair backup securely.
+
+The recovery utility creates a complete pre-repair backup,
+including existing temporary storage files, before modifying
+the affected participant's archival flag.
+
+Historical events are never rewritten or fabricated.
+
+Repeated recovery against an already consistent participant
+does not modify records or create another backup.
+
+Do not manually alter historical records or attempt recovery
+when the authoritative archival event cannot be established.
+
+This utility requires exclusive offline access to runtime data.
+Permanent transactional prevention of partial archival writes
+remains a hosted-transition requirement.
+
+The recovery utility is restricted to the developer and must
+not be exposed through customer-facing administrative controls
+or included in customer production distributions.
 
 ### Developer-only maintenance
 

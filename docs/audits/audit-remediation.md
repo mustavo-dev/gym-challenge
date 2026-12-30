@@ -36,7 +36,7 @@ remain deferred.
 | AUD-004 | Membership status display regression coverage | Resolved |
 | AUD-005 | Runtime configuration and timezone consistency | Resolved |
 | AUD-006 | Submission persistence and response integrity | Resolved |
-| AUD-007 | Archival integrity recovery and validation | Pending |
+| AUD-007 | Archival integrity recovery and validation | Resolved locally |
 | AUD-008 | Backend enforcement of archival restrictions | Pending |
 | AUD-009 | Preservation of historical cycle participation | Pending |
 | AUD-012 | Centralized cycle authority safeguards | Pending |
@@ -339,6 +339,36 @@ deferred to future UI refinement work.
 
 Permanent multi-file transactional persistence remains part of the
 hosted transition.
+
+### AUD-007 — Archive State Integrity Recovery
+
+**Status:** Resolved locally — 2026-12-30.
+
+Implemented a developer-only archive recovery service and CLI
+command requiring explicit confirmation, verified historical
+evidence, and a complete pre-repair backup.
+
+Recovery modifies only the affected participant's archival flag
+without altering historical events.
+
+Validation:
+
+- New regression tests: 22/22 passed.
+- Targeted automated tests: 64/64 passed.
+- Full automated test suite: 518/518 passed.
+- Interrupted archive and restoration operations successfully
+  reproduced using fault injection.
+- Both inconsistencies recovered through the actual CLI.
+- Invalid confirmations and unverified or outdated events rejected.
+- Complete backups and interrupted-write evidence preserved.
+- Normal participant submissions and reporting restored.
+- UI and CLI leaderboard reports remained identical.
+- Repeated recovery remained idempotent.
+- No lost submissions or fabricated historical events.
+
+Permanent transactional prevention, concurrent maintenance
+protection, and automated hosted recovery remain deferred
+hosted-transition requirements.
 
 ## Final Acceptance Readiness
 

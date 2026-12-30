@@ -373,6 +373,15 @@ No additional implementation changes were required.
 - Isolated functional verification confirmed zero lost or duplicate
   submissions.
 
+#### AUD-007 — Archive State Integrity Recovery
+
+- Added developer-only archive state recovery with verified
+  historical evidence, explicit confirmation, and pre-repair backups.
+- Verified recovery from interrupted archive and restoration
+  operations without modifying historical events or losing submissions.
+- Added 22 regression tests; full suite passed 518/518.
+- Deferred permanent transactional prevention to the hosted transition.
+
 ## [1.1.0-dev] — 2026-04-09
 
 ### Status
