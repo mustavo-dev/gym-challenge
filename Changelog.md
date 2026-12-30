@@ -339,6 +339,17 @@ No additional implementation changes were required.
 - Preserved historical decisions, audit records and acceptance evidence.
 - No application behavior, runtime data, dependencies or automated tests changed.
 
+### Membership Status Display Regression Coverage — AUD-004
+
+- Added real-storage and Flask integration coverage for administrative
+  membership status displays.
+- Reconstructed historical v1.2 participation behavior across seven
+  evaluation checkpoints.
+- Verified that deliberately reversed membership labels are detected
+  by the regression suite.
+- Full automated test suite: 481/481 passed.
+- No production code changes required.
+
 ## [1.1.0-dev] — 2026-04-09
 
 ### Status

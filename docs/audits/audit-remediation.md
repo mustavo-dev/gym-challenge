@@ -33,7 +33,7 @@ remain deferred.
 | AUD-001 | Inactive score-day correction handling | Resolved |
 | AUD-002 | Local concurrent-request mitigation | Local mitigation complete |
 | AUD-003 | Updated 14-day acceptance trial plan | Pending |
-| AUD-004 | Membership status display regression coverage | Pending |
+| AUD-004 | Membership status display regression coverage | Resolved |
 | AUD-005 | Runtime configuration and timezone consistency | Pending |
 | AUD-006 | Submission persistence and response integrity | Pending |
 | AUD-007 | Archival integrity recovery and validation | Pending |
@@ -238,6 +238,35 @@ dataset remain prohibited during the local acceptance trial.
 
 Permanent concurrency protection and transactional storage
 remain deferred to the hosted transition.
+
+### AUD-004 — Membership Status Display Regression Coverage
+
+**Completed:** 2026-12-30
+
+**Status:** Resolved
+
+#### Implementation
+
+- Added four integration tests using isolated JSON persistence,
+  real Flask requests, lifecycle reconciliation, and rendered
+  membership status labels.
+- Reconstructed the documented v1.2 acceptance trial participation
+  pattern and verified seven historical evaluation checkpoints.
+- Verified automatic inactivity, reactivation, and idempotent
+  lifecycle event persistence.
+- Historical submission timestamps were reconstructed from
+  available evidence; original acceptance records remain unchanged.
+- No production code changes were required.
+
+#### Validation
+
+- Focused integration tests: 4/4 passed.
+- Full automated test suite: 481/481 passed.
+- Historical membership status checkpoints: 7/7 passed.
+- Deliberate reversal of membership display labels in an isolated
+  application copy produced all 10 expected assertion failures,
+  including seven historical replay subtest failures.
+- The original application source and runtime data remained untouched.
 
 ## Final Acceptance Readiness
 
