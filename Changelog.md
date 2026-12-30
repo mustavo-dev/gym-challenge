@@ -391,6 +391,17 @@ No additional implementation changes were required.
 - Confirmed normal operational eligibility following restoration.
 - Added 14 regression tests; full suite passed 532/532.
 
+#### AUD-009 — Historical Reporting Integrity
+
+- Preserved archived participants in completed-cycle reports while
+  retaining active-cycle operational exclusions.
+- Maintained independent inactive-membership filtering.
+- Restored archived participant visibility in administrative
+  history filters.
+- Verified identical historical exports before archival, after
+  archival, and after restoration.
+- Added 14 regression tests; full suite passed 546/546.
+
 ## [1.1.0-dev] — 2026-04-09
 
 ### Status

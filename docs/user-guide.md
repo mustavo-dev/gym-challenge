@@ -65,13 +65,26 @@ Only eligible completed score days may be corrected. If a previous correction wa
 
 Open System, select the participant and use Archive or Restore. Confirm archival when prompted. Archival removes the participant from ordinary operational selections without deleting their records or changing cycle membership. Restoration returns ordinary visibility and resets the missed-day streak; it does not independently reactivate an inactive membership.
 
+Archived participants remain selectable in the administrative history
+filter and identifiable by the `[Archived]` label.
+
 If an integrity error is reported, stop the affected operation and contact the developer/owner. Do not use archive/restore to conceal an inconsistency. Recovery instructions are in [operations](operations.md#data-maintenance-and-recovery).
 
 ### Export a leaderboard
 
 Open Reports, select a started cycle and the leaderboard report type. Choose whether to include inactive participants, then generate/download the CSV.
 
-Reports include applicable scores and corrections without premature missed-day penalties. The current build excludes archived participants from normal exports; historical inclusion regardless of later archival is an approved pending repair (AUD-009 in [audit remediation](audits/audit-remediation.md)). Planned cycles cannot generate reports.
+Reports include applicable scores and corrections without premature
+missed-day penalties.
+
+Active-cycle reports exclude archived participants. Completed-cycle
+reports retain historical participants regardless of subsequent
+archival or restoration.
+
+The inactive-participant option controls membership inactivity
+independently of archival status.
+
+Planned cycles cannot generate reports.
 
 ## Troubleshooting
 

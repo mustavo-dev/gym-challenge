@@ -520,11 +520,24 @@ def system_page():
 @admin_bp.get("/admin/history")
 def history_page():
     """Render the admin history page."""
-    entry_type = request.args.get("entry_type", "all").strip()
-    participant_id = request.args.get("participant_id", "").strip()
-    sort_value = request.args.get("sort", "newest").strip()
+
+    entry_type = request.args.get(
+        "entry_type",
+        "all",
+    ).strip()
+
+    participant_id = request.args.get(
+        "participant_id",
+        "",
+    ).strip()
+
+    sort_value = request.args.get(
+        "sort",
+        "newest",
+    ).strip()
 
     history_entries = get_history_for_list()
+
     history_entries = filter_and_sort_history_for_view(
         history_entries=history_entries,
         entry_type=entry_type,
@@ -532,7 +545,7 @@ def history_page():
         sort_value=sort_value,
     )
 
-    participant_choices = get_participant_choices()
+    participant_choices = get_all_participant_choices_for_system()
 
     return render_template(
         "admin/history.html",

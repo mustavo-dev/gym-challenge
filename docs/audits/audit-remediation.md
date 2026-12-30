@@ -38,7 +38,7 @@ remain deferred.
 | AUD-006 | Submission persistence and response integrity | Resolved |
 | AUD-007 | Archival integrity recovery and validation | Resolved locally |
 | AUD-008 | Backend enforcement of archival restrictions | Resolved |
-| AUD-009 | Preservation of historical cycle participation | Pending |
+| AUD-009 | Preservation of historical cycle participation | Resolved |
 | AUD-012 | Centralized cycle authority safeguards | Pending |
 | AUD-014 | UI and backend validation consistency | Pending |
 | AUD-015 | Shared participant creation and state initialization | Pending |
@@ -392,6 +392,36 @@ Validation:
 - Existing correction, membership, and archival history preserved.
 - No unauthorized records persisted.
 - Functional verification passed.
+
+### AUD-009 — Historical Reporting Integrity
+
+**Status:** Resolved — 2026-12-30.
+
+Separated active-cycle operational reporting eligibility from
+completed-cycle historical reporting eligibility.
+
+Completed-cycle reports preserve historical participants regardless
+of current archival status, while membership inactivity filtering
+continues to operate independently.
+
+Administrative history filters now include archived participants.
+Normal operational participant selections remain restricted.
+
+Validation:
+
+- New regression tests: 14/14 passed.
+- Targeted automated tests: 111/111 passed.
+- Full automated test suite: 546/546 passed.
+- Completed and active cycles verified together using synthetic data.
+- Completed-cycle UI and CLI exports remained byte-for-byte identical
+  before archival, after archival, and after restoration.
+- Active-cycle archival exclusions remained functional.
+- Archived participant history filtering verified.
+- Historical submissions, corrections, memberships, and archival
+  events preserved without loss.
+
+No outstanding AUD-009 remediation work remains. Future participant
+deletion implementation remains outside the local repair scope.
 
 ## Final Acceptance Readiness
 

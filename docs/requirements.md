@@ -35,7 +35,15 @@ Historical archive/restore rules:
 - If current stored archival state disagrees with complete archive history, affected submission, correction, membership enrollment, manual membership lifecycle, reconciliation, and reporting operations must fail without modifying records. Do not fabricate events or timestamps.
 - Currently archived participants cannot submit points, receive administrative corrections, enroll in cycles, or receive manual membership lifecycle changes. Restoration reestablishes normal operational eligibility without modifying existing historical records.
 
-**Pending AUD-009:** Historical cycle participation must remain reportable regardless of subsequent archive, restoration, membership removal or future deletion. This approved contract is recorded in [audit remediation](audits/audit-remediation.md); the existing archived-participant export exclusion remains a known limitation until that repair. Deletion implementation itself is out of scope.
+Historical cycle participation must remain reportable regardless of
+subsequent archive, restoration, membership removal, or future deletion.
+Completed-cycle reports preserve historical membership eligibility,
+applicable scores, corrections, and archival exemptions.
+
+Archived participants remain available in administrative history filters
+without becoming eligible for normal operational changes.
+
+Participant deletion implementation remains out of scope.
 
 ## Cycles
 
@@ -123,7 +131,8 @@ The system must export a leaderboard for a selected started cycle. Closed cycles
 
 - Respect membership eligibility, reconstructed lifecycle, archive exemptions, and applicable corrections; do not mix cycles.
 - Exclude inactive memberships by default unless inclusion is explicitly requested.
-- Current export behavior excludes archived participants; the approved historical preservation change is pending AUD-009 (see above).
+- Active-cycle reports exclude currently archived participants Completed-cycle reports preserve historical participants regardless of subsequent archival or restoration.
+- Inactive membership filtering remains independent of participant archival status. Inactive-inclusive completed-cycle reports must include all historical cycle members.
 - CSV columns, in order: Rank, Participant ID, Display Name, Total Points.
 - Sort total points descending, then participant ID ascending; rank sequentially starting at one.
 - UI and CLI must produce equivalent calculations and CSV for equivalent inputs and evaluation times.

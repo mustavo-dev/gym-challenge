@@ -116,6 +116,10 @@ def build_cycle_report(
         tz=tz,
     )
 
+    cycle_is_closed = (
+        cycle_status(cycle, as_of, tz) == "closed"
+    )
+
     archived_participant_ids = {
         row["participant_id"]
         for row in participant_rows
@@ -123,9 +127,14 @@ def build_cycle_report(
     }
 
     cycle_memberships = [
-        m for m in memberships
-        if m.cycle_id == cycle_id
-        and m.participant_id not in archived_participant_ids
+        membership
+        for membership in memberships
+        if membership.cycle_id == cycle_id
+        and (
+            cycle_is_closed
+            or membership.participant_id
+            not in archived_participant_ids
+        )
     ]
 
     cycle_membership_events = [
