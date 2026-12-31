@@ -1,5 +1,37 @@
 # Changelog
 
+## [1.3.0-dev] — 2026-12-31
+
+### Version Transition
+
+- Established v1.3 as the next local acceptance candidate following
+  substantial architectural, behavioral and integration repairs
+  completed during the v1.2 repair and independent audit remediation
+  phase.
+- Retained all historical development, acceptance testing and audit
+  records associated with previous software versions.
+- Established a new 14-score-day acceptance trial to validate the
+  repaired application under sustained real-time operation.
+- Introduced release-candidate versioning to distinguish active
+  development, frozen acceptance builds and validated local releases.
+- Hosted deployment remains deferred pending successful local
+  acceptance and explicit authorization to begin the hosted transition.
+
+### Acceptance Trial Preparation — AUD-003
+
+- Established the new 14-day acceptance trial package and
+  independent scoring verification workbook.
+- Completed accelerated application verification across all
+  14 score days with 28 successful leaderboard comparisons.
+- Verified encrypted cross-device transfer and continued
+  operation through final cycle closure.
+- Validated 564 automated tests on both development devices.
+- Corrected development environment dependency drift and
+  established pinned runtime dependency verification.
+- Completed all approved local independent audit remediation
+  items. Follow-up audit and release candidate freeze remain
+  pending.
+
 ## [1.2.0-dev] — 2026-06-08
 
 - **Bug:** Participants never went inactive during UI operation, even after 4 consecutive missed days. The -3 penalty kept accumulating indefinitely instead of stopping after day 4.

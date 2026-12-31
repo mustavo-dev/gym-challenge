@@ -2,7 +2,7 @@
 
 A Python and Flask application for managing recurring fitness challenges, replacing manual tracking with consistent daily scoring, membership lifecycle management, administrative corrections and leaderboard reporting.
 
-**Development status:** v1.2 local repair and pre-acceptance validation. This is not a production-ready release. The current version is recorded in `Version`; outstanding audit work and validation results are tracked in [audit remediation](docs/audits/audit-remediation.md).
+**Development status:** v1.3 approved local audit remediation and accelerated acceptance rehearsal complete. Independent follow-up audit, release candidate freeze and sustained local acceptance remain pending. This is not a production-ready release. The current version is recorded in `Version`; outstanding audit work and validation results are tracked in [audit remediation](docs/audits/audit-remediation.md).
 
 ## Who uses it?
 

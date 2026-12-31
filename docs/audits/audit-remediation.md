@@ -32,7 +32,7 @@ remain deferred.
 | --- | --- | --- |
 | AUD-001 | Inactive score-day correction handling | Resolved |
 | AUD-002 | Local concurrent-request mitigation | Local mitigation complete |
-| AUD-003 | Updated 14-day acceptance trial plan | Pending |
+| AUD-003 | Updated 14-day acceptance trial plan | Complete |
 | AUD-004 | Membership status display regression coverage | Resolved |
 | AUD-005 | Runtime configuration and timezone consistency | Resolved |
 | AUD-006 | Submission persistence and response integrity | Resolved |
@@ -569,9 +569,85 @@ during the hosted transition.
 
 No scoring behavior changes were introduced by this cleanup.
 
+### AUD-003 — Acceptance Trial Preparation and Continuity Verification
+
+**Status:** Complete for local acceptance scope
+
+**Completed:** 2026-12-31
+
+#### Implementation
+
+Established a new v1.3 acceptance trial spanning 14 score days
+from January 3 through January 16, 2027, with final closure
+on January 17 at 12:00 in the configured gym timezone.
+
+The [acceptance trial package](../../tests/v1.3_Acceptance_Trial_2027-01/acceptance-trial-plan.md)
+contains the test plan, independently calculated manual
+verification workbook, evidence checklist, device-transfer
+procedure and reproducible rehearsal utilities.
+
+Preserved all previous acceptance trial evidence.
+
+#### Validation
+
+- Full automated test suite on Pop Box: 564/564 passed.
+- Full automated test suite on FIREBALLSLAB: 564/564 passed.
+- Accelerated 14-day application rehearsal: passed.
+- Default and inactive-inclusive daily leaderboard comparisons:
+  28/28 passed.
+- Valid submissions: 53.
+- Valid corrections: 3.
+- Automatic inactivity events: 2.
+- Automatic reactivation events: 2.
+- Final historical reporting integrity: passed.
+- Scoring discrepancies: 0.
+- Lost historical records: 0.
+
+The initial rehearsal exposed an incorrect expected event
+identifier in the verification script, not an application
+defect. Corrected the verification to use the canonical
+persisted event identifier, `auto_reactivate_submission`.
+
+#### Cross-device continuity
+
+Successfully transferred disposable Day 11 runtime state
+from Pop Box (Python 3.10.12) to FIREBALLSLAB
+(Python 3.12.3) using an AES-256 encrypted archive and
+physical USB transfer.
+
+The initial handover detected an outdated installed Werkzeug
+version on Pop Box despite synchronized source code.
+Updated the environment from the committed requirements,
+reran the automated suite and repeated the handover.
+
+The corrected handover verified:
+
+- All 16 transfer-manifest entries.
+- Matching source commit and pinned runtime dependencies.
+- Byte-identical runtime data, synthetic configuration
+  and evidence installation.
+- Preservation of the disposable destination backup.
+- Identical default and inactive-inclusive Day 11 CSV reports.
+- No duplicate lifecycle events upon resumption.
+- Successful completion of score days 12 through 14
+  on the receiving device.
+- Identical final scores and historical records.
+
+Additional development-package differences are informational
+provided all declared runtime dependencies match and
+dependency and application validation pass.
+
+Both rehearsal environments were isolated from actual
+application data and private configuration. Temporary
+rehearsal artifacts were removed after verification.
+
 ## Final Acceptance Readiness
 
-Status: Pending remediation.
+Status: Approved local remediation scope complete.
+Independent follow-up audit and release candidate freeze pending.
+
+Accelerated rehearsal and cross-device verification have passed.
+These results do not replace the sustained 14-day acceptance trial.
 
 No authorization to commence the next acceptance trial
-has been issued.
+has been issued. Hosted deployment remains deferred.

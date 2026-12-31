@@ -149,7 +149,7 @@ Before the trial, use fresh synthetic data and a real browser to verify:
 
 ### Acceptance and release gates
 
-The next v1.2 local acceptance trial spans 14 score days. The detailed scenario and expected results will be completed under AUD-003. The trial uses normal UI interaction, the supported local launcher, no concurrent CLI accesses, daily backups and a frozen validated build. Exercise sustained repeated inactivity/reactivation; record expected vs observed outcomes. Accelerated verification is not a replacement for the real-time trial.
+The v1.3 local acceptance trial spans 14 score days. The detailed scenario, expected results, evidence requirements and device-transfer procedure are defined in the [v1.3 acceptance trial package](../tests/v1.3_Acceptance_Trial_2027-01/acceptance-trial-plan.md). The trial uses normal UI interaction, the supported local launcher, no concurrent CLI accesses, daily backups and a frozen validated build. Accelerated verification is not a replacement for the real-time trial.
 
 Before hosted transition:
 
