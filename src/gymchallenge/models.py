@@ -6,19 +6,6 @@ from typing import Optional
 
 
 @dataclass(frozen=True)
-class Participant:
-    participant_id: str
-    first_name: str
-    last_name: str
-    created_at: datetime
-
-    @property
-    def display_name(self) -> str:
-        """Canonical display name used throughout the system."""
-        return f"{self.last_name}, {self.first_name}"
-
-
-@dataclass(frozen=True)
 class Cycle:
     cycle_id: str
     name: str

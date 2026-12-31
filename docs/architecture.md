@@ -43,7 +43,12 @@ Modules below are relative to `src/gymchallenge/`.
 
 `scoring_time.py` owns score-day windows and eligibility dates. `scoring_rules.py` exposes `daily_points_in_range()` for shared submission and correction bounds. `select_active_cycle()` in `cycle_timeline.py` provides selection authority and raises `CycleIntegrityError` on multiple active cycles. `ArchiveIntegrityError` identifies contradictions in current archive flags versus event history. Correction validation raises `CorrectionValidationError` before correction storage access, ID generation or persistence.
 
-Storage helpers include `storage_json.py`, `storage_ops.py`, `data_paths.py`, `id_ops.py`, `participant_store.py`, `membership_event_ops.py` and `system_event_ops.py`. `models.py` defines domain objects; `loaders.py` converts stored JSON rows. Legacy module usage is subject to AUD-021; this map is not an exhaustive dependency list.
+Storage helpers include `storage_json.py`, `storage_ops.py`,
+`data_paths.py`, `id_ops.py`, `participant_store.py`,
+`membership_event_ops.py` and `system_event_ops.py`.
+
+`models.py` defines domain objects; `loaders.py` converts stored
+JSON rows. This map is not an exhaustive dependency list.
 
 ## Lifecycle and report integration
 

@@ -10,7 +10,6 @@ from .correction_ops import correction_timestamp_utc
 from .models import Submission, Membership, Correction, MembershipEvent
 from .scoring_time import(
     first_eligible_score_day,
-    last_completed_score_day,
     last_eligible_score_day,
     score_day_for_timestamp,
 )
@@ -149,48 +148,6 @@ def compute_daily_scores(
             )
 
     return result
-
-def detect_auto_inactive(
-    daily: Dict[str, Dict[date, DailyScore]],
-    cycle_start: date,
-    cycle_end: date,
-    as_of: datetime,
-    tz: ZoneInfo,
-    streak_required: int = 4,
-) -> Dict[str, date]:
-    """
-    Return mapping of participant_id -> inactive_effective_score_day.
-    A participant becomes inactive after `streak_required` consecutive days with participated=False.
-    Inactivity becomes effective the next score day (the day after the streak completes).
-    """
-    updates: Dict[str, date] = {}
-
-    last_completed_day = last_completed_score_day(as_of, tz)
-
-    evaluation_end = min(cycle_end, last_completed_day)
-
-    score_days = _date_range(cycle_start, evaluation_end)
-
-    for pid, per_day in daily.items():
-        streak = 0
-
-        for d in score_days:
-            # If the day is missing from the dict, treat as not participated
-            day_score = per_day.get(d, DailyScore(points=0, participated=False))
-
-            if day_score.participated:
-                streak = 0
-                continue
-
-            streak += 1
-
-            if streak >= streak_required:
-                effective_day = d + timedelta(days=1)
-                if effective_day <= cycle_end:
-                    updates[pid] = effective_day
-                break  # stop scanning this participant after first trigger
-
-    return updates
 
 def apply_auto_inactive(
     memberships: List[Membership],

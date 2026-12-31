@@ -442,6 +442,20 @@ No additional implementation changes were required.
 - Full automated test suite: 576/576 passed.
 - Isolated functional verification: passed.
 
+#### Legacy Code and Test Cleanup — AUD-021
+
+- Removed unused lifecycle detection, membership storage,
+  timestamp validation and participant model implementations.
+- Retained shared lifecycle processing and current scoring behavior.
+- Removed 12 obsolete automated tests and one duplicated source
+  file containing no tests.
+- Reduced application and test source by 594 net lines.
+- Targeted regression suite: 105/105 passed.
+- Full automated test suite: 564/564 passed.
+- Application smoke test: 11/11 routes passed.
+- Deferred remaining leaderboard reactivation redundancy to the
+  hosted-transition architecture review.
+
 ## [1.1.0-dev] — 2026-04-09
 
 ### Status

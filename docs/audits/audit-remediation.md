@@ -42,7 +42,7 @@ remain deferred.
 | AUD-012 | Centralized cycle authority safeguards | Complete |
 | AUD-014 | UI and backend validation consistency | Complete |
 | AUD-015 | Shared participant creation and state initialization | Complete |
-| AUD-021 | Verified legacy code and test removal | Pending |
+| AUD-021 | Verified legacy code and test removal | Complete |
 
 ## Deferred Findings
 
@@ -512,6 +512,62 @@ Functional verification confirmed:
 Existing legacy participant records remain supported without
 retroactive modification. Developer-only synthetic dataset
 generation remains independent of normal participant creation.
+
+### AUD-021 — Legacy Code and Test Cleanup
+
+**Status:** Complete for local acceptance scope
+
+**Completed:** 2026-12-31
+
+#### Implementation
+
+Removed obsolete implementations that were no longer referenced
+by the running application:
+
+- `scoring_engine.detect_auto_inactive()`
+- `reactivation_ops.py`
+- `membership_store.py`
+- `models.Participant`
+- `cycle_rules.cycle_accepts_timestamp()`
+- `system_event_ops.append_missing_auto_inactive_events()`
+- `system_event_ops.append_missing_auto_reactivate_events()`
+
+Removed regression tests that exclusively exercised obsolete
+implementations, including a duplicated source file that contained
+no executable tests.
+
+Preserved current lifecycle evaluation, membership state updates,
+event persistence, scoring, cycle validation and reporting logic.
+
+#### Validation
+
+- Targeted regression suite: 105/105 passed.
+- Full automated test suite: 564/564 passed.
+- Removed obsolete automated tests: 12.
+- Removed lines: 598.
+- Added lines: 4.
+- Obsolete application and test references remaining: 0.
+- CLI initialization: passed.
+- Application smoke test: 11/11 routes passed.
+- Unexpected runtime record modifications: 0.
+- Whitespace validation: passed.
+
+The reduction in automated test count reflects removal of obsolete
+implementation coverage rather than removal of current application
+behavior coverage.
+
+#### Deferred architectural refinement
+
+The synthetic reactivation logic within `build_leaderboard()`
+remains intentionally preserved because existing direct regression
+coverage depends on that behavior.
+
+The reporting service already reconstructs lifecycle events through
+the shared lifecycle implementation. Consolidation of this remaining
+redundancy requires a separate review of the leaderboard contract
+during the hosted transition.
+
+No scoring behavior changes were introduced by this cleanup.
 
 ## Final Acceptance Readiness
 
