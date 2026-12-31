@@ -14,8 +14,7 @@ from src.gymchallenge.runtime_config import (
 )
 from src.gymchallenge.storage_json import load_list
 from src.gymchallenge.data_paths import data_path, exports_path
-from src.gymchallenge.participant_ops import generate_participant_id
-from src.gymchallenge.storage_ops import append_row
+from src.gymchallenge.participant_service import record_participant
 from src.gymchallenge.cycle_timeline import cycle_status, cycle_window_start, cycle_window_end
 from src.gymchallenge.cycle_timeline import select_active_cycle
 from src.gymchallenge.cycle_store import find_cycle_row
@@ -92,28 +91,19 @@ def cmd_report(args: argparse.Namespace) -> int:
     return 0
 
 def cmd_participant_add(args: argparse.Namespace) -> int:
-    first = args.first.strip()
-    last = args.last.strip()
+    row = record_participant(
+        first_name=args.first,
+        last_name=args.last,
+        created_at=datetime.now(_cli_timezone()),
+    )
 
-    if not first or not last:
-        raise ValueError("first and last are required")
+    print(
+        f"Added participant: {row['participant_id']} "
+        f"({row['last_name']}, {row['first_name']})"
+    )
 
-    path = data_path("participants.json")
-    existing = load_list(path)
-
-    participant_id = generate_participant_id(first=first, last=last, existing_rows=existing)
-
-    row = {
-        "participant_id": participant_id,
-        "first_name": first,
-        "last_name": last,
-        "created_at": datetime.now(_cli_timezone()).isoformat(),
-    }
-
-    append_row(path, row)
-
-    print(f"Added participant: {participant_id} ({last}, {first})")
     return 0
+
 
 def cmd_membership_add(args: argparse.Namespace) -> int:
     cycle_id = args.cycle_id.strip()

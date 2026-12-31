@@ -44,15 +44,21 @@
 
 <h3>Add Participant</h3>
 
+<p>
+  If another participant has the same first and last names,
+  include a distinguishing middle initial in the First Name field.
+  If necessary, use a full middle name or a distinct preferred name.
+</p>
+
 <form method="post">
   <div>
     <label for="first_name">First Name</label><br>
-    <input id="first_name" name="first_name" type="text">
+    <input id="first_name" name="first_name" type="text" required>
   </div>
 
   <div>
     <label for="last_name">Last Name</label><br>
-    <input id="last_name" name="last_name" type="text">
+    <input id="last_name" name="last_name" type="text" required>
   </div>
 
   <div>

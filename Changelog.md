@@ -427,6 +427,21 @@ No additional implementation changes were required.
 - Integrated functional verification and visual browser smoke test:
   passed.
 
+#### Shared Participant Creation Integrity — AUD-015
+
+- Centralized CLI and UI participant creation and validation.
+- Standardized persisted participant records with an explicit
+  initial archival state.
+- Added duplicate-name protection covering current, archived
+  and legacy participants.
+- Added administrator guidance for distinguishing participants
+  with identical first and last names using middle initials
+  or other distinguishing names.
+- Preserved collision-safe IDs and existing historical records.
+- Added 11 automated regression tests.
+- Full automated test suite: 576/576 passed.
+- Isolated functional verification: passed.
+
 ## [1.1.0-dev] — 2026-04-09
 
 ### Status

@@ -40,7 +40,28 @@ Open `/admin` for the dashboard and navigation.
 
 ### Create participants and cycles
 
-Create a participant using their first and last names. Create a cycle by selecting a season, year and start/end dates. The year and earliest start date use the gym timezone; the start must fall in the selected year and the end may extend into a later year. Existing historical cycles remain available. Refer to any validation message if cycle creation is rejected.
+Create a participant using their first and last names. If two
+different participants share the same first and last names,
+include a middle initial in the First Name field to distinguish
+them. For example:
+
+- First Name: John A. | Last Name: Smith
+- First Name: John B. | Last Name: Smith
+
+If the middle initial does not sufficiently distinguish the
+participants, use a full middle name or another distinguishing
+name.
+
+Duplicate recorded names are rejected, including names belonging
+to archived participants. If an existing archived participant
+returns, restore their original account through the System page
+rather than creating another participant.
+
+Create a cycle by selecting a season, year and start/end dates.
+The year and earliest start date use the gym timezone; the start
+must fall in the selected year and the end may extend into a
+later year. Existing historical cycles remain available. Refer
+to any validation message if cycle creation is rejected.
 
 ### Enroll participants
 

@@ -15,7 +15,10 @@ from src.gymchallenge.data_paths import data_path
 from src.gymchallenge.id_ops import new_system_event_id
 from src.gymchallenge.lifecycle_service import reconcile_cycle_lifecycle
 from src.gymchallenge.loaders import load_memberships, load_cycles, load_system_events
-from src.gymchallenge.participant_ops import generate_participant_id
+from src.gymchallenge.participant_service import (
+    ParticipantCreationError,
+    record_participant,
+)
 from src.gymchallenge.report_service import generate_cycle_report, render_report_csv
 from src.gymchallenge.storage_json import load_list, save_list
 from src.gymchallenge.storage_ops import append_row
@@ -100,35 +103,22 @@ def admin_dashboard():
 @admin_bp.route("/admin/participants", methods=["GET", "POST"])
 def participants_page():
     if request.method == "POST":
-        first = request.form.get("first_name", "").strip()
-        last = request.form.get("last_name", "").strip()
+        try:
+            row = record_participant(
+                first_name=request.form.get("first_name", ""),
+                last_name=request.form.get("last_name", ""),
+                created_at=datetime.now(get_ui_timezone()),
+            )
 
-        if not first or not last:
-            flash("First name and last name are required.", "error")
+        except ParticipantCreationError as exc:
+            flash(str(exc), "error")
             return redirect(url_for("admin.participants_page"))
 
-        ui_tz = get_ui_timezone()
-
-        path = data_path("participants.json")
-        existing = load_list(path)
-
-        participant_id = generate_participant_id(
-            first=first,
-            last=last,
-            existing_rows=existing,
+        flash(
+            f"Added participant: {row['participant_id']}",
+            "success",
         )
 
-        row = {
-            "participant_id": participant_id,
-            "first_name": first,
-            "last_name": last,
-            "created_at": datetime.now(ui_tz).isoformat(),
-            "archived": False,
-        }
-
-        append_row(path, row)
-
-        flash(f"Added participant: {participant_id}", "success")
         return redirect(url_for("admin.participants_page"))
 
     search_value = request.args.get("search", "").strip()

@@ -41,7 +41,7 @@ remain deferred.
 | AUD-009 | Preservation of historical cycle participation | Resolved |
 | AUD-012 | Centralized cycle authority safeguards | Complete |
 | AUD-014 | UI and backend validation consistency | Complete |
-| AUD-015 | Shared participant creation and state initialization | Pending |
+| AUD-015 | Shared participant creation and state initialization | Complete |
 | AUD-021 | Verified legacy code and test removal | Pending |
 
 ## Deferred Findings
@@ -466,6 +466,52 @@ Validation:
 - Integrated functional verification: passed.
 - Visual browser smoke test: passed.
 - Unauthorized persisted records: 0.
+
+### AUD-015 — Shared Participant Creation Integrity
+
+**Status:** Complete
+
+**Completed:** 2026-12-31
+
+#### Implementation
+
+- Centralized CLI and UI participant creation through
+  `participant_service.record_participant()`.
+- Standardized participant record structure, including explicit
+  initialization of the archived field.
+- Added shared name validation and duplicate-name protection
+  across current, archived and legacy participant records.
+- Retained collision-safe participant ID generation.
+- Required administrators to distinguish individuals sharing
+  identical names through middle initials or other distinguishing
+  names when necessary.
+- Preserved existing participant identities and historical data
+  without requiring a migration.
+- Removed redundant application imports and updated affected
+  correction regression tests.
+
+#### Validation
+
+- Added 11 automated regression tests.
+- Targeted regression verification: 18/18 passed.
+- Full automated test suite: 576/576 passed.
+- Isolated functional verification: passed.
+- Whitespace validation: passed.
+
+Functional verification confirmed:
+
+- Identical participant record structures through CLI and UI.
+- Duplicate rejection across both interfaces.
+- Case-insensitive and whitespace-normalized name validation.
+- Protection of archived and legacy participant identities.
+- Independent enrollment of distinguishable participants.
+- Distinct participant names in the submission dropdown.
+- Preservation of archival and restoration history.
+- Zero unauthorized persisted records or lost historical records.
+
+Existing legacy participant records remain supported without
+retroactive modification. Developer-only synthetic dataset
+generation remains independent of normal participant creation.
 
 ## Final Acceptance Readiness
 

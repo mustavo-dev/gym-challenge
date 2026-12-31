@@ -21,7 +21,29 @@ A score day is labeled by the local date on which its scoring window opens:
 
 ## Participants and archival
 
-Administrators can create participants. Generated participant IDs must be stable, consistent and collision-safe. Every participant has an archival state distinct from cycle-specific activity.
+Administrators can create participants using nonblank first and
+last names. Generated participant IDs must be stable, consistent
+and collision-safe. Every newly created participant record must
+explicitly include its archival state, initially false, distinct
+from cycle-specific activity.
+
+Participant creation requirements:
+
+- CLI and UI participant creation must use the same backend
+  validation and persistence service.
+- Duplicate recorded first and last name combinations must be
+  rejected regardless of capitalization or insignificant whitespace.
+- When different individuals share the same first and last names,
+  the administrator must distinguish them by including a middle
+  initial in the first name field. If that remains insufficient,
+  use a full middle name or another distinguishing name.
+- Duplicate-name validation must include archived participants
+  and legacy participant records.
+- An existing archived participant must be restored rather than
+  recreated when the same individual returns.
+- Rejected creation attempts must not modify stored records.
+- Existing participant identities and historical records must
+  remain unchanged.
 
 Archival controls normal operational visibility; archived participants cannot record new submissions (even backdated ones) and must be excluded from normal correction eligibility and active operational choices. Archive and restore must not create, remove, deactivate or reactivate memberships.
 

@@ -76,8 +76,8 @@ class CliCorrectionTests(unittest.TestCase):
             "src.main.record_correction",
             return_value=expected_row,
         ) as mock_record_correction, patch(
-            "src.main.append_row",
-        ) as mock_append_row:
+            "src.gymchallenge.storage_ops.save_list",
+        ) as mock_save_list:
             result = cmd_correction_add(self.args)
 
         self.assertEqual(result, 0)
@@ -93,7 +93,7 @@ class CliCorrectionTests(unittest.TestCase):
              tz=BERLIN,
              admin=TEST_ADMIN,
         )
-        mock_append_row.assert_not_called()
+        mock_save_list.assert_not_called()
 
     def test_correction_add_propagates_validation_error(self):
         expected_error = CorrectionValidationError(
@@ -126,15 +126,15 @@ class CliCorrectionTests(unittest.TestCase):
             "src.main.record_correction",
             side_effect=expected_error,
         ) as mock_record_correction, patch(
-            "src.main.append_row",
-        ) as mock_append_row:
+            "src.gymchallenge.storage_ops.save_list",
+        ) as mock_save_list:
             with self.assertRaises(CorrectionValidationError) as context:
                 cmd_correction_add(self.args)
 
         self.assertIs(context.exception, expected_error)
         self.assertEqual(context.exception.code, "score_day_not_completed")
         mock_record_correction.assert_called_once()
-        mock_append_row.assert_not_called()
+        mock_save_list.assert_not_called()
 
     def test_correction_add_rejects_open_score_day(self):
         fake_now = datetime(2026, 3, 8, 11, 59, tzinfo=BERLIN)
@@ -161,8 +161,6 @@ class CliCorrectionTests(unittest.TestCase):
             "src.main.load_cycles",
             return_value=[TEST_CYCLE],
         ), patch(
-            "src.main.append_row",
-        ) as mock_append_row, patch(
              "src.gymchallenge.correction_service.data_path",
              return_value="corrections.json",
         ) as mock_service_data_path, patch(
@@ -175,7 +173,6 @@ class CliCorrectionTests(unittest.TestCase):
                   cmd_correction_add(self.args)
 
         self.assertEqual(context.exception.code, "score_day_not_completed")
-        mock_append_row.assert_not_called()
         mock_service_data_path.assert_not_called()
         mock_new_correction_id.assert_not_called()
         mock_service_append_row.assert_not_called()
