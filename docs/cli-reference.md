@@ -140,3 +140,4 @@ python3 -m src.main system repair-archive-state \
     --event-id sys_example \
     --confirm REPAIR \
     --backup-dir "$HOME/gym-challenge-archive-recovery"
+```

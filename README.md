@@ -2,7 +2,7 @@
 
 A Python and Flask application for managing recurring fitness challenges, replacing manual tracking with consistent daily scoring, membership lifecycle management, administrative corrections and leaderboard reporting.
 
-**Development status:** v1.3 approved local audit remediation and accelerated acceptance rehearsal complete. Independent follow-up audit, release candidate freeze and sustained local acceptance remain pending. This is not a production-ready release. The current version is recorded in `Version`; outstanding audit work and validation results are tracked in [audit remediation](docs/audits/audit-remediation.md).
+**Development status:** v1.3.0-rc.1 prepared following the independent follow-up audit and owner-approved final regression coverage and archival correction repair. Freeze the validated commit before Day 0; sustained local acceptance remains pending. This is not a production-ready release. The current version is recorded in `Version`; outstanding audit work and validation results are tracked in [audit remediation](docs/audits/audit-remediation.md).
 
 ## Who uses it?
 
@@ -42,6 +42,7 @@ Open http://127.0.0.1:5000. Use the supported local launcher only; do not expose
 | [Decisions](docs/decisions.md) | Historical design decisions and rationale |
 | [Changelog](Changelog.md) | Historical changes, release and validation milestones |
 | [Independent audit](docs/audits/gym-challenge-audit-report.md) | Original external review of the audited build |
+| [Follow-up audit](docs/audits/gym-challenge-follow-up-audit-report.md) | Independent review of the v1.3 development baseline |
 | [Audit remediation](docs/audits/audit-remediation.md) | Approved audit contracts, outstanding findings and verification evidence |
 
 ## Maintaining documentation
@@ -71,4 +72,4 @@ Runtime JSON, generated exports and the real instance configuration must not be 
 ./scripts/run.sh test
 ```
 
-The previous alpha, beta and v1.2 trials exposed scoring and lifecycle defects. The next local trial spans 14 score days. Automated tests and accelerated functional verification do not replace sustained acceptance testing. The [operations guide](docs/operations.md) defines release gates; the [audit remediation record](docs/audits/audit-remediation.md) tracks current blockers. Customer deployment remains deferred.
+The previous alpha, beta and v1.2 trials exposed scoring and lifecycle defects. The [next local trial](tests/v1.3_Acceptance_Trial_2027-01/acceptance-trial-plan.md) spans 14 score days, January 3–16, 2027, with final closure January 17 at noon Europe/Berlin. Automated tests and accelerated functional verification do not replace sustained acceptance testing. The [operations guide](docs/operations.md) defines release gates; the [audit remediation record](docs/audits/audit-remediation.md) tracks current blockers. Customer deployment remains deferred.

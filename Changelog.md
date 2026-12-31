@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.0-rc.1] — 2026-12-31
+
+- Independent follow-up audit found the v1.3 development baseline conditionally ready for local acceptance, subject to two procedural conditions.
+- Added five owner-approved missing automated regression checks and historical archival-exempt day correction validation with regression and isolated UI/CLI verification.
+- Updated the 14-day acceptance plan, manual workbook, evidence procedures and transfer instructions; retained the successful synthetic cross-device rehearsal and historical records.
+- Release candidate prepared; exact frozen commit and Day 0 readiness to be recorded before live testing. Sustained local acceptance and hosted deployment remain pending.
+- See [audit remediation](docs/audits/audit-remediation.md) for evidence, follow-up findings and deferred work.
+
 ## [1.3.0-dev] — 2026-12-31
 
 ### Version Transition

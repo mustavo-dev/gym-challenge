@@ -126,6 +126,8 @@ The administrative view exposes participant display name, submission timestamp, 
 
 Corrections are replacement scores for legitimate errors, never bonus points or extra credit. Require an existing cycle and historically eligible membership, a completed score day inside the cycle, replacement points within the daily range and a nonblank reason.
 
+A currently archived participant cannot receive corrections. After restoration, a completed score day that was exempt from scoring because of archival cannot receive a new correction. A valid submission on that day before archival (including a legitimate -3 submission) remains correctable when otherwise eligible. Evaluate archival history immediately before the score-day closing cutoff: archival beginning at or after cutoff does not erase completed accountability; restoration before cutoff resumes accountability, but restoration exactly at cutoff does not. Reject disallowed corrections without changing any stored records. Existing historical correction records remain preserved; legacy data review is separate.
+
 The correction form must enforce the daily integer point limits, display only historically eligible nonarchived participants for the selected score day, and disable correction controls when no valid selection is available. The loaded correction score day is read-only. Backend validation remains authoritative.
 
 Original submissions and every prior correction are preserved. For a participant, cycle and score day, the latest correction creation instant wins; identical instants are resolved by last append order. Compare actual instants, not formatted timestamps or local wall-clock values. Historical reports exclude corrections created after the evaluation timestamp.
@@ -158,7 +160,7 @@ The system must export a leaderboard for a selected started cycle. Closed cycles
 
 - Respect membership eligibility, reconstructed lifecycle, archive exemptions, and applicable corrections; do not mix cycles.
 - Exclude inactive memberships by default unless inclusion is explicitly requested.
-- Active-cycle reports exclude currently archived participants Completed-cycle reports preserve historical participants regardless of subsequent archival or restoration.
+- Active-cycle reports exclude currently archived participants. Completed-cycle reports preserve historical participants regardless of subsequent archival or restoration.
 - Inactive membership filtering remains independent of participant archival status. Inactive-inclusive completed-cycle reports must include all historical cycle members.
 - CSV columns, in order: Rank, Participant ID, Display Name, Total Points.
 - Sort total points descending, then participant ID ascending; rank sequentially starting at one.

@@ -142,7 +142,7 @@ Before the trial, use fresh synthetic data and a real browser to verify:
 - [ ] Valid submission succeeds and displays recorded timestamp; invalid-window and duplicate submissions are rejected.
 - [ ] Participant choice rules, planned/active/closed cycle behavior and enrollment filters work.
 - [ ] Correction filtering, validation, history and inactive-day scoring match [requirements](requirements.md).
-- [ ] Archive/restore, visibility and historical report behavior meet the accepted contracts (complete pending AUD-009 before final sign-off).
+- [ ] Archive/restore, visibility and historical report behavior meet the accepted contracts.
 - [ ] Membership views reflect reconciled history, inactive members can submit, and valid submissions reactivate them.
 - [ ] Reports export, UI/CLI totals agree on identical isolated inputs, and repeated reconciliation does not duplicate events.
 - [ ] Runtime records are preserved during display-only operations; local persistence safeguards pass.
@@ -155,7 +155,7 @@ Before hosted transition:
 
 - [ ] Complete accepted pre-acceptance audit remediation and updated trial plan.
 - [ ] Run full automated tests, isolated functional verification, live-browser smoke tests and pre-trial documentation review.
-- [ ] Freeze the validated commit; pass and review the 14-day local trial.
+- [ ] Verify a nonblank effective Flask secret without displaying it, initialize the synthetic trial dataset with guarded reset and a verified Day 0 snapshot; freeze the validated commit and pass/review the 14-day local trial.
 - [ ] Obtain explicit owner authorization to begin hosted-transition work.
 - [ ] Complete required pre-hosted work; confirm configuration portability, no customer-specific hardcodes and explicit secret handling.
 

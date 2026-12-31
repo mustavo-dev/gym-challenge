@@ -641,13 +641,75 @@ Both rehearsal environments were isolated from actual
 application data and private configuration. Temporary
 rehearsal artifacts were removed after verification.
 
+## Independent Follow-Up Audit — 2026-12-31
+
+The [follow-up report](gym-challenge-follow-up-audit-report.md) independently
+audited version 1.3.0-dev at commit a737eb0c632e5939914515f9a3a788b26a0896af.
+Its determination: conditionally ready for local acceptance, subject to
+FU-001 and FU-002. No mandatory code changes were identified. The auditor
+reported 71,439 matching leaderboard totals across 12,500 randomized cycles,
+10,850 matching reports across 600 simulated UI/CLI cycles, and all 28
+matching daily trial reports. Ten of 13 accepted original findings were
+resolved; AUD-002 remains a local mitigation by design, AUD-003 required
+procedural refinements, and AUD-012 retains a low-risk CLI correction gap.
+
+### Owner-approved follow-up disposition
+
+| ID | Disposition |
+| --- | --- |
+| FU-001 | Plan/workbook/checklist require Day 5 pre-correction inclusive total of -12; live observation pending. |
+| FU-002 | Mandatory guarded Day 0 reset even when empty; verify all seven files and snapshot before live trial. Execution pending. |
+| FU-003 | Workbook captures expected and observed default roster and Memberships labels alongside inclusive totals. |
+| FU-004 | Define tester-deviation process and exact archive/restore timing. |
+| FU-005 | Operational workaround and safe timing; permanent server/concurrency improvement deferred. |
+| FU-006 | CLI correction cycle-authority gap deferred until after local acceptance; avoid invalid/overlapping datasets and competing writers. |
+| FU-007 | Capture private server logs and inspect membership event snapshot; UI event display deferred. |
+| FU-008 | Verify effective secret before Day 0 (without disclosure); startup enforcement deferred to hosting. |
+| FU-009 | All five requested automated regression tests added before freeze and passed. |
+| FU-010 | Documentation formatting/wording and timing clarifications corrected. |
+
+### Owner-approved historical correction clarification
+
+After restoration, new corrections on historically archival-exempt days
+are rejected unless a valid submission on that day preserved scoring
+eligibility. The authoritative contract is in
+[requirements](../requirements.md#administrative-corrections).
+Existing corrections are not rewritten. The live Day 8 post-restoration
+negative check exercises this rule.
+
+Current active-cycle archived-participant report visibility is unchanged.
+After the trial, review whether archived members should remain visible in
+active-cycle exports with an explicit archived annotation. This is a
+deferred design decision, not a trial defect under the current contract.
+
+### Final local validation after the audited baseline
+
+- FU-009 targeted tests: 5/5 passed (participant search, tied-score ID
+  sorting, last eligible day inactivity, future-created manual events in
+  historical reports, default CLI inactive exclusion).
+- Archived-day correction tests: 12/12 passed; related tests: 89/89 passed.
+- Full suite on Pop Box: 581/581 passed.
+- Isolated actual UI/CLI verification: two unauthorized corrections
+  rejected with all seven files byte-identical; two authorized corrections
+  accepted; original correction and submissions preserved; report total
+  independently calculated as 9; UI/CLI output byte-identical; no unintended
+  lifecycle changes.
+
+These owner-approved changes are subsequent to the independently audited
+commit. They were locally verified; they are not represented as having
+been independently re-audited. Previous cross-device rehearsal and
+564-test results apply to the earlier development build. Verify the final
+release candidate on the receiving environment before resuming the trial.
+
 ## Final Acceptance Readiness
 
-Status: Approved local remediation scope complete.
-Independent follow-up audit and release candidate freeze pending.
+Version 1.3.0-rc.1 prepared for the local trial. Record the exact committed
+freeze SHA, final validation, effective secret check, guarded dataset
+reset and Day 0 evidence in the acceptance package. FU-001 remains a
+mandatory live checkpoint; FU-002 requires actual Day 0 execution.
 
-Accelerated rehearsal and cross-device verification have passed.
-These results do not replace the sustained 14-day acceptance trial.
-
-No authorization to commence the next acceptance trial
-has been issued. Hosted deployment remains deferred.
+The successful accelerated and cross-device rehearsals are evidence of
+preparation, not completion of sustained testing. The Jan 3–16, 2027
+trial and final Jan 17 closure are pending. Hosted deployment remains
+deferred until the owner approves the completed local trial and explicitly
+authorizes the hosted transition.

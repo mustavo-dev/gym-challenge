@@ -1,6 +1,6 @@
 # Gym Challenge AT-2027-01 — Cross-device continuity
 
-**Source:** Pop Box. **Destination:** FIREBALLSLAB. **Target:** Jan 14 before Day 12 opening at 20:00 Europe/Berlin. The exact transfer time depends on travel. Transfer the same frozen build and state; never start a new trial or reset the dataset on the laptop. Rehearse with synthetic disposable state before Day 1.
+**Source:** Pop Box. **Destination:** FIREBALLSLAB. **Target:** Jan 14 before Day 12 opening at 20:00 Europe/Berlin. The exact transfer time depends on travel. Transfer the same frozen build and state; never start a new trial or reset the dataset on the laptop. Synthetic disposable Day 11 handover passed on December 31, 2026: Pop Box Python 3.10.12 → FIREBALLSLAB Python 3.12.3, runtime pins and all 16 manifest entries matched, both Day 11 CSVs byte-identical, Days 12–14 and final history passed. This rehearsal used the earlier development commit; actual trial transfer and final candidate verification remain pending.
 
 ## Preconditions
 
@@ -114,7 +114,7 @@ RUNTIME_INVENTORY="$(python tests/v1.3_Acceptance_Trial_2027-01/verify-runtime-d
 diff -u "$STAGE/runtime-dependencies.txt" <(printf '%s\n' "$RUNTIME_INVENTORY") &&
 python -m pip check
 ```
-Record any Python version difference; rehearse the actual runtime before departure. Do not modify the audited build to resolve a mismatch during the trial. Stop on a commit mismatch, manifest failure, runtime dependency
+Record any Python version difference; run the complete automated suite on the frozen candidate in the receiving runtime before live resumption. Do not modify the audited build to resolve a mismatch during the trial. Stop on a commit mismatch, manifest failure, runtime dependency
 mismatch or failed dependency check; repair the environment,
 not the program. Compare full installed-package inventories
 for diagnostics without requiring unrelated development
@@ -156,14 +156,15 @@ December 31, 2026 cross-device rehearsal.
 )
 ```
 If installation fails partway, leave UI stopped and restore the preserved previous laptop state or reattempt only from the verified source package after diagnosing the error. No operation on Pop Box data is needed. Do not merge JSON by hand.
-4. With UI stopped, run `python -m src.main cycle show --cycle-id winter27`. Compare window/timezone. Start supported local UI launcher, inspect date/time display, participants, membership states, submissions, corrections and history. Export default and inclusive reports at same scoring phase if possible; compare with source CSV, otherwise reconcile the expected elapsed scoring changes against the independent workbook. Normal on-access lifecycle reconciliation may produce legitimately due events after the copied snapshot. No duplicates or lost history.
+4. With UI stopped, run `python -m src.main cycle show --cycle-id winter27`. Compare window/timezone. Start supported local UI launcher; after laptop wake compare Gym Local Time with a trusted clock/phone before entering scores. Stop and resolve discrepancies without changing the application. Inspect date/time display, participants, membership states, submissions, corrections and history. Export default and inclusive reports at same scoring phase if possible; compare with source CSV, otherwise reconcile the expected elapsed scoring changes against the independent workbook. Normal on-access lifecycle reconciliation may produce legitimately due events after the copied snapshot. No duplicates or lost history.
 5. Designate laptop as sole authoritative writer only after checks pass. Preserve Pop Box snapshot; mark source suspended. Resume UI workflow, record Day 12 submissions on laptop, continue daily backups. A second transfer back uses the same process with direction reversed, never a merge. If laptop fails, stop all writes; choose newest verified backup, compare actual expected records, document any gaps and obtain owner decision before resuming. A lost/duplicated score or uncertain integrity may invalidate the trial.
 
 ## Handover checkpoint (manual)
 | Check | Result / reference |
 |---|---|
 | Original freeze SHA & clean source verified on both | |
-| Device/Python/dependencies compared, pip check passed | |
+| Device/Python/dependencies compared, pip check and full frozen-build suite passed | |
+| Laptop gym-local clock checked against trusted clock after wake | |
 | All writers stopped during capture/install | |
 | Incoming SHA-256 manifest passed | |
 | Previous destination dataset and private config backed up | |
