@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, time
 
 from src.gymchallenge.cycle_timeline import select_active_cycle
+from src.gymchallenge.scoring_time import is_within_checkin_window
 from src.gymchallenge.data_paths import data_path
 from src.gymchallenge.display_names import build_display_name_map
 from src.gymchallenge.loaders import load_cycles, load_memberships
@@ -89,11 +90,29 @@ def get_submit_page_context(now: datetime | None = None) -> dict:
         key=lambda row: row["display_name"].lower()
     )
 
+    submit_enabled = is_within_checkin_window(now, ui_tz)
+    submit_message = ""
+
+    if not submit_enabled:
+        local_now = now.astimezone(ui_tz)
+
+        next_opening = datetime.combine(
+            local_now.date(),
+            time(20, 0),
+            tzinfo=ui_tz,
+        )
+
+        submit_message = (
+            "The daily scoring window is closed. "
+            "Next scoring window opens: "
+            f"{next_opening:%Y-%m-%d %H:%M %Z}."
+        )
+
     return {
         "active_cycle": active_cycle,
         "participant_choices": participant_choices,
         "cycles": cycles,
         "memberships": memberships,
-        "submit_enabled": True,
-        "submit_message": "",
+        "submit_enabled": submit_enabled,
+        "submit_message": submit_message,
     }

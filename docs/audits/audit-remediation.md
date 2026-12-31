@@ -40,7 +40,7 @@ remain deferred.
 | AUD-008 | Backend enforcement of archival restrictions | Resolved |
 | AUD-009 | Preservation of historical cycle participation | Resolved |
 | AUD-012 | Centralized cycle authority safeguards | Complete |
-| AUD-014 | UI and backend validation consistency | Pending |
+| AUD-014 | UI and backend validation consistency | Complete |
 | AUD-015 | Shared participant creation and state initialization | Pending |
 | AUD-021 | Verified legacy code and test removal | Pending |
 
@@ -443,6 +443,29 @@ Validation:
 - Unauthorized persisted records: 0.
 - Unauthorized exports: 0.
 - CLI and UI report agreement verified following integrity restoration.
+
+### AUD-014 — Form Behavior and Validation Consistency
+
+Completed: 2026-12-31
+
+- Aligned correction form point limits with backend validation.
+- Restricted correction participant choices to eligible historical
+  memberships for a completed score day.
+- Disabled correction controls for invalid dates, uncompleted score
+  days, ambiguous cycles, and empty eligible participant selections.
+- Made the loaded correction score day read-only.
+- Disabled participant submission controls during closed scoring windows
+  and displayed the next opening time in the configured gym timezone.
+- Preserved backend validation and lifecycle reconciliation.
+
+Validation:
+
+- New regression tests: 11/11 passed.
+- Targeted automated tests: 87/87 passed.
+- Full automated test suite: 565/565 passed.
+- Integrated functional verification: passed.
+- Visual browser smoke test: passed.
+- Unauthorized persisted records: 0.
 
 ## Final Acceptance Readiness
 

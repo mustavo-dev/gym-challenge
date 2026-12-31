@@ -5,7 +5,11 @@ from datetime import date, datetime
 from flask import Blueprint, Response, flash, redirect, render_template, request, url_for
 
 from src.gymchallenge.archive_timeline import ArchiveIntegrityError, validate_archive_consistency
-from src.gymchallenge.correction_ops import CorrectionValidationError
+from src.gymchallenge.correction_ops import (
+    CorrectionValidationError,
+    validate_correction,
+)
+from src.gymchallenge.scoring_time import last_completed_score_day
 from src.gymchallenge.correction_service import record_correction
 from src.gymchallenge.data_paths import data_path
 from src.gymchallenge.id_ops import new_system_event_id
@@ -293,28 +297,85 @@ def corrections_page():
     corrections = get_corrections_for_list()
 
     score_day_value = request.args.get("score_day", "").strip()
-    participant_choices = get_participant_choices()
+    participant_choices = []
+    correction_message = ""
 
-    if score_day_value:
+    if not score_day_value:
+        correction_message = (
+            "Select a score day and load eligible participants."
+        )
+    else:
         try:
             score_day_date = date.fromisoformat(score_day_value)
         except ValueError:
-            score_day_date = None
+            correction_message = "Score day must be a valid date."
+        else:
+            ui_tz = get_ui_timezone()
+            now = datetime.now(ui_tz)
 
-        if score_day_date is not None:
-            cycle_id = find_cycle_id_for_score_day(score_day_date)
-            if cycle_id is not None:
-                membership_rows = load_list(data_path("memberships.json"))
-                allowed_participant_ids = {
-                    row["participant_id"]
-                    for row in membership_rows
-                    if row.get("cycle_id") == cycle_id
-                }
-                participant_choices = [
-                    choice
-                    for choice in participant_choices
-                    if choice["participant_id"] in allowed_participant_ids
-                ]
+            cycles = load_cycles(
+                load_list(data_path("cycles.json"))
+            )
+
+            matching_cycles = [
+                cycle
+                for cycle in cycles
+                if cycle.start_day <= score_day_date <= cycle.end_day
+            ]
+
+            if not matching_cycles:
+                correction_message = (
+                    "No cycle contains the selected score day."
+                )
+
+            elif len(matching_cycles) > 1:
+                correction_message = (
+                    "Multiple cycles contain the selected score day. "
+                    "Resolve the overlapping cycles before continuing."
+                )
+
+            elif score_day_date > last_completed_score_day(
+                as_of=now,
+                tz=ui_tz,
+            ):
+                correction_message = (
+                    "Corrections may only be applied to completed score days."
+                )
+
+            else:
+                cycle = matching_cycles[0]
+
+                memberships = load_memberships(
+                    load_list(data_path("memberships.json"))
+                )
+
+                for choice in get_participant_choices():
+                    # Evaluate target eligibility with the same validator
+                    # used by the correction persistence service.
+                    # These placeholder points and reason are never saved.
+                    try:
+                        validate_correction(
+                            cycle_id=cycle.cycle_id,
+                            participant_id=choice["participant_id"],
+                            score_day=score_day_date,
+                            new_points=0,
+                            reason="Eligibility evaluation",
+                            created_at=now,
+                            memberships=memberships,
+                            cycles=cycles,
+                            tz=ui_tz,
+                        )
+                    except CorrectionValidationError:
+                        continue
+
+                    participant_choices.append(choice)
+
+                if not participant_choices:
+                    correction_message = (
+                        "No eligible participants for the selected score day."
+                    )
+
+    correction_enabled = bool(participant_choices)
 
     return render_template(
         "admin/corrections.html",
@@ -323,6 +384,8 @@ def corrections_page():
         participant_choices=participant_choices,
         total=len(corrections),
         score_day_value=score_day_value,
+        correction_enabled=correction_enabled,
+        correction_message=correction_message,
     )
 
 

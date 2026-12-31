@@ -136,7 +136,8 @@ def submit_page():
 
     if not context["submit_enabled"] or context["active_cycle"] is None:
         flash(
-            "No active cycle is currently accepting submissions.",
+            context["submit_message"]
+            or "No active cycle is currently accepting submissions.",
             "error",
         )
         return redirect(url_for(".submit_page"))

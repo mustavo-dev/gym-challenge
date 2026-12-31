@@ -415,6 +415,18 @@ No additional implementation changes were required.
 - Full automated test suite: 554/554 passed.
 - Integrated functional verification: passed.
 
+#### Form Behavior and Validation Consistency — AUD-014
+
+- Aligned correction form validation with backend scoring and
+  historical eligibility rules.
+- Prevented invalid score-day selections from enabling corrections.
+- Disabled submissions during closed scoring windows and displayed
+  the next opening time.
+- Added eleven automated regression tests.
+- Full automated test suite: 565/565 passed.
+- Integrated functional verification and visual browser smoke test:
+  passed.
+
 ## [1.1.0-dev] — 2026-04-09
 
 ### Status

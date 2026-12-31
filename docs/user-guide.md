@@ -10,7 +10,9 @@ Open `/submit` on the running application. Check the displayed gym timezone and 
 2. Enter your daily points and submit during the scoring window.
 3. Check the success message and recorded timestamp. If rejected, read the message before retrying.
 
-Scores are accepted from 20:00 until noon the following day in the configured gym timezone (see [score-day rules](requirements.md#score-days-and-scoring)). An inactive member may still submit if otherwise eligible; a valid submission reactivates the membership. Archived or departed participants are not offered for ordinary submission.
+Scores are accepted from 20:00 until noon the following day in the configured gym timezone (see [score-day rules](requirements.md#score-days-and-scoring)). During the daily closed window, submission controls are disabled and the next opening time is displayed. Reload the page when the window opens.
+
+An inactive member may still submit if otherwise eligible; a valid submission reactivates the membership. Archived or departed participants are not offered for ordinary submission.
 
 If the application confirms that your score was recorded but warns
 that membership status could not be updated, do not resubmit.
@@ -54,9 +56,9 @@ History shows corrections and system actions, with newest-first/oldest-first ord
 
 ### Correct a score
 
-1. Open Corrections and select/load an applicable score day.
-2. Select a participant from the matching cycle.
-3. Enter the replacement score and a nonblank reason.
+1. Open Corrections, select a completed score day, and click Load Eligible Participants.
+2. Select a historically eligible participant. The loaded score day is read-only; to change it, select another date and reload eligible participants.
+3. Enter the replacement score as a whole number from -3 through 5 and provide a nonblank reason.
 4. Submit and confirm successful feedback/history.
 
 Only eligible completed score days may be corrected. If a previous correction was wrong, record another correction rather than edit or delete the original. The latest applicable correction wins. A correction can change an inactive day's points but does not count as actual participation or reactivate someone. To see the total for a still-inactive participant, request an inactive-inclusive report. See [correction requirements](requirements.md#administrative-corrections) for the full contract.

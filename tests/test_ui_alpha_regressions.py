@@ -1026,12 +1026,36 @@ class UiAlphaRegressionTests(unittest.TestCase):
 
     def test_corrections_page_filters_participant_choices_by_score_day_cycle(self) -> None:
         """Corrections page should only offer members of the score day's cycle."""
-        with patch(
+        cycle_rows = [{
+            "cycle_id": TEST_CYCLE.cycle_id,
+            "name": TEST_CYCLE.name,
+            "start_day": TEST_CYCLE.start_day.isoformat(),
+            "end_day": TEST_CYCLE.end_day.isoformat(),
+            "created_at": TEST_CYCLE.created_at.isoformat(),
+        }]
+
+        membership_rows = [
+            {
+                "cycle_id": cycle_id,
+                "participant_id": participant_id,
+                "active_in_cycle": True,
+                "joined_at": TEST_MEMBERSHIP.joined_at.isoformat(),
+                "left_at": None,
+                "inactive_reason": None,
+                "inactive_effective_score_day": None,
+            }
+            for cycle_id, participant_id in (
+                ("spring26", "member-01"),
+                ("other26", "outsider-01"),
+            )
+        ]
+
+        with freeze_time(
+            datetime(2026, 3, 18, 15, tzinfo=BERLIN),
+            "src.ui.routes.admin_routes.datetime",
+        ), patch(
             "src.ui.routes.admin_routes.get_corrections_for_list",
             return_value=[],
-        ), patch(
-            "src.ui.routes.admin_routes.find_cycle_id_for_score_day",
-            return_value="spring26",
         ), patch(
             "src.ui.routes.admin_routes.get_participant_choices",
             return_value=[
@@ -1043,12 +1067,7 @@ class UiAlphaRegressionTests(unittest.TestCase):
             return_value="/tmp/mock.json",
         ), patch(
             "src.ui.routes.admin_routes.load_list",
-            side_effect=[
-                [
-                    {"cycle_id": "spring26", "participant_id": "member-01"},
-                    {"cycle_id": "other26", "participant_id": "outsider-01"},
-                ],
-            ],
+            side_effect=[cycle_rows, membership_rows],
         ):
             response = self.client.get("/admin/corrections?score_day=2026-03-17")
 
@@ -1066,8 +1085,8 @@ class UiAlphaRegressionTests(unittest.TestCase):
             "src.ui.routes.admin_routes.get_participant_choices",
             return_value=[],
         ), patch(
-            "src.ui.routes.admin_routes.find_cycle_id_for_score_day",
-            return_value=None,
+            "src.ui.routes.admin_routes.load_list",
+            return_value=[],
         ):
             response = self.client.get("/admin/corrections?score_day=2026-03-17")
 

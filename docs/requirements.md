@@ -84,6 +84,8 @@ The participant page must present eligible active-cycle participants (including 
 
 A valid submission must reference the correct existing cycle and membership, fall within its scoring window and historical eligibility, be timezone-aware, and pass the daily points limit. Only one valid submission per participant, cycle and score day is permitted. Future timestamps must be rejected before storage access.
 
+Participant submission controls must be disabled outside the permitted scoring window. During the daily closed window of an active cycle, display the next opening time in the configured gym timezone. Backend validation remains authoritative, and closed-window page access must not prevent applicable lifecycle reconciliation.
+
 Historical CLI submissions are permitted when otherwise eligible and must respect authoritative cycle selection at the supplied timestamp. UI and CLI must share validation and persistence.
 
 Submission responses must accurately reflect persistence outcomes:
@@ -100,7 +102,9 @@ The administrative view exposes participant display name, submission timestamp, 
 
 ## Administrative corrections
 
-Corrections are replacement scores for legitimate errors, never bonus points or extra credit. Require an existing cycle and historically eligible membership, a completed score day inside the cycle, replacement points within the daily range and a nonblank reason. The UI supports filtering participants by selected score day and matching cycle.
+Corrections are replacement scores for legitimate errors, never bonus points or extra credit. Require an existing cycle and historically eligible membership, a completed score day inside the cycle, replacement points within the daily range and a nonblank reason.
+
+The correction form must enforce the daily integer point limits, display only historically eligible nonarchived participants for the selected score day, and disable correction controls when no valid selection is available. The loaded correction score day is read-only. Backend validation remains authoritative.
 
 Original submissions and every prior correction are preserved. For a participant, cycle and score day, the latest correction creation instant wins; identical instants are resolved by last append order. Compare actual instants, not formatted timestamps or local wall-clock values. Historical reports exclude corrections created after the evaluation timestamp.
 
