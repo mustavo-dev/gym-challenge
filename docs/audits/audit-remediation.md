@@ -39,7 +39,7 @@ remain deferred.
 | AUD-007 | Archival integrity recovery and validation | Resolved locally |
 | AUD-008 | Backend enforcement of archival restrictions | Resolved |
 | AUD-009 | Preservation of historical cycle participation | Resolved |
-| AUD-012 | Centralized cycle authority safeguards | Pending |
+| AUD-012 | Centralized cycle authority safeguards | Complete |
 | AUD-014 | UI and backend validation consistency | Pending |
 | AUD-015 | Shared participant creation and state initialization | Pending |
 | AUD-021 | Verified legacy code and test removal | Pending |
@@ -422,6 +422,27 @@ Validation:
 
 No outstanding AUD-009 remediation work remains. Future participant
 deletion implementation remains outside the local repair scope.
+
+### AUD-012 — Centralized Cycle Authority
+
+Completed: 2026-12-31
+
+- Extended shared cycle authority validation to lifecycle reconciliation,
+  manual membership lifecycle changes, report generation, and backdated
+  CLI submissions.
+- Verified rejection of ambiguous cycle authority before persistence.
+- Preserved historical reporting, legitimate enrollment, and lifecycle
+  reconciliation when cycle authority is unambiguous.
+- Added eight automated regression tests.
+
+Validation:
+
+- Targeted automated tests: 126/126 passed.
+- Full automated suite: 554/554 passed.
+- Integrated functional verification: passed.
+- Unauthorized persisted records: 0.
+- Unauthorized exports: 0.
+- CLI and UI report agreement verified following integrity restoration.
 
 ## Final Acceptance Readiness
 

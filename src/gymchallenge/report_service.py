@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 from .archive_timeline import build_archive_timelines
 from .correction_ops import correction_timestamp_utc
 from .models import Cycle, MembershipEvent
-from .cycle_timeline import cycle_status
+from .cycle_timeline import cycle_status, select_active_cycle
 from .display_names import build_display_name_map
 from .scoring_time import score_day_for_timestamp, last_completed_score_day
 from .scoring_engine import compute_daily_scores, build_leaderboard
@@ -102,6 +102,12 @@ def build_cycle_report(
         include_inactive: bool = False,
         system_events: list[dict] | None = None,
 ) -> ReportResult:
+    select_active_cycle(
+        cycles=cycles,
+        now=as_of,
+        tz=tz,
+    )
+
     cycle = next(
         (c for c in cycles if c.cycle_id == cycle_id),
         None,
@@ -255,6 +261,12 @@ def generate_cycle_report(
         include_inactive: bool = False,
 ) -> ReportResult:
     cycles = load_cycles(load_list(data_path("cycles.json")))
+
+    select_active_cycle(
+        cycles=cycles,
+        now=as_of,
+        tz=tz,
+    )
 
     cycle = next(
         (c for c in cycles if c.cycle_id == cycle_id),

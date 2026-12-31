@@ -62,8 +62,9 @@ Creation rules:
 - End day must be on or after start day and may fall in a subsequent calendar year.
 - Reject duplicate cycle IDs and overlapping active windows.
 - Multiple non-overlapping planned cycles and historical cycles may coexist. No more than one cycle may be active at any instant.
-- Zero active cycles is valid; ambiguous active-cycle authority must block affected operational writes and lifecycle processing, not silently choose a cycle.
-- Historical records remain available for inspection and reporting; creation restrictions do not remove or modify them.
+- Zero active cycles is valid. Multiple simultaneously active cycles constitute a dataset integrity violation. Submission processing, enrollment, lifecycle reconciliation, manual membership lifecycle changes, and report generation must reject ambiguous cycle authority before modifying persistent records.
+- Backdated CLI submissions must respect both current cycle authority and cycle authority at the submission timestamp.
+- Historical records remain available for inspection and reporting when cycle authority is unambiguous. Cycle creation restrictions do not remove or modify historical records.
 
 ## Membership eligibility
 

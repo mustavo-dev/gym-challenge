@@ -4,7 +4,7 @@ from dataclasses import replace
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from .cycle_timeline import cycle_status
+from .cycle_timeline import cycle_status, select_active_cycle
 from .data_paths import data_path
 from .models import Cycle, Membership, Submission, MembershipEvent
 from .lifecycle_evaluator import LifecycleTransition, evaluate_lifecycle
@@ -227,6 +227,16 @@ def reconcile_cycle_lifecycle(
 
     Return only newly persisted lifecycle event rows.
     """
+    cycles = load_cycles(
+        load_list(data_path("cycles.json"))
+    )
+
+    select_active_cycle(
+        cycles=cycles,
+        now=as_of,
+        tz=tz,
+    )
+
     memberships_path = data_path("memberships.json")
     events_path = data_path("membership_events.json")
 
@@ -337,6 +347,12 @@ def record_manual_lifecycle_event(
 
     cycles = load_cycles(
         load_list(data_path("cycles.json"))
+    )
+
+    select_active_cycle(
+        cycles=cycles,
+        now=as_of,
+        tz=tz,
     )
 
     cycle = next(

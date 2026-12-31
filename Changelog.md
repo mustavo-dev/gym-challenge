@@ -402,6 +402,19 @@ No additional implementation changes were required.
   archival, and after restoration.
 - Added 14 regression tests; full suite passed 546/546.
 
+#### Centralized Cycle Authority — AUD-012
+
+- Enforced shared single-active-cycle authority across lifecycle
+  reconciliation, manual membership lifecycle changes, reporting,
+  and CLI submission processing.
+- Prevented backdated submissions from bypassing current cycle
+  integrity safeguards.
+- Preserved normal historical reporting and operation when cycle
+  authority is unambiguous.
+- Added eight regression tests.
+- Full automated test suite: 554/554 passed.
+- Integrated functional verification: passed.
+
 ## [1.1.0-dev] — 2026-04-09
 
 ### Status

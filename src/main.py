@@ -17,6 +17,7 @@ from src.gymchallenge.data_paths import data_path, exports_path
 from src.gymchallenge.participant_ops import generate_participant_id
 from src.gymchallenge.storage_ops import append_row
 from src.gymchallenge.cycle_timeline import cycle_status, cycle_window_start, cycle_window_end
+from src.gymchallenge.cycle_timeline import select_active_cycle
 from src.gymchallenge.cycle_store import find_cycle_row
 from src.gymchallenge.cycle_service import record_cycle
 from src.gymchallenge.demo_data_generator import generate_demo_dataset
@@ -179,6 +180,12 @@ def cmd_submission_add(args: argparse.Namespace) -> int:
 
     cycles = load_cycles(
         load_list(data_path("cycles.json"))
+    )
+
+    select_active_cycle(
+        cycles=cycles,
+        now=as_of,
+        tz=tz,
     )
 
     try:
